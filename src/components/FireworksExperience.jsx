@@ -14,6 +14,7 @@ export default function FireworksExperience({
   onStageChange,
   onOrbPulse,
   onCameraShake,
+  onOpenWishes,
   reducedMotion = false,
 }) {
   // 'welcome' -> 'fireworks' -> 'finale' (rose + emotional message start simultaneously at 5!)
@@ -146,7 +147,7 @@ export default function FireworksExperience({
           <RoseGivingScene visitorName={visitorName} reducedMotion={reducedMotion} />
           <EmotionalMessageOverlay
             visitorName={visitorName}
-            onReplay={handleReplay}
+            onOpenWishes={onOpenWishes}
             reducedMotion={reducedMotion}
           />
         </>

@@ -22,6 +22,17 @@ export default function App() {
   const [showWishes, setShowWishes] = useState(
     () => typeof window !== 'undefined' && window.location.hash === '#/wishes'
   );
+  const [wishesAutoOpenModal, setWishesAutoOpenModal] = useState(false);
+
+  const handleOpenWishesFromMessage = useCallback(() => {
+    setWishesAutoOpenModal(true);
+    setShowWishes(true);
+  }, []);
+
+  const handleCloseWishes = useCallback(() => {
+    setShowWishes(false);
+    setWishesAutoOpenModal(false);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -115,7 +126,10 @@ export default function App() {
           <button
             type="button"
             className="wishes-trigger-pill"
-            onClick={() => setShowWishes(true)}
+            onClick={() => {
+              setWishesAutoOpenModal(false);
+              setShowWishes(true);
+            }}
             aria-label="Open Floating Wishes"
           >
             <Sparkles size={14} aria-hidden="true" />
@@ -139,6 +153,7 @@ export default function App() {
             onStageChange={setSceneMood}
             onOrbPulse={handleOrbPulse}
             onCameraShake={handleCameraShake}
+            onOpenWishes={handleOpenWishesFromMessage}
             reducedMotion={reducedMotion}
           />
         </main>
@@ -148,7 +163,8 @@ export default function App() {
         <Suspense fallback={null}>
           <FloatingWishesScene
             visitorName={visitorName}
-            onClose={() => setShowWishes(false)}
+            autoOpenModal={wishesAutoOpenModal}
+            onClose={handleCloseWishes}
             reducedMotion={reducedMotion}
           />
         </Suspense>

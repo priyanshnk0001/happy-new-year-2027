@@ -168,10 +168,21 @@ function LanternCard({ wish, index, onSelect }) {
   );
 }
 
-export default function FloatingWishesScene({ visitorName = '', onClose, reducedMotion = false }) {
+export default function FloatingWishesScene({
+  visitorName = '',
+  autoOpenModal = false,
+  onClose,
+  reducedMotion = false,
+}) {
   const [approvedWishes, setApprovedWishes] = useState([]);
   const [selectedWish, setSelectedWish] = useState(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(Boolean(autoOpenModal));
+
+  useEffect(() => {
+    if (autoOpenModal) {
+      setIsModalOpen(true);
+    }
+  }, [autoOpenModal]);
 
   // Reusable single top-right toast state (prevents duplicate stacked toasts)
   const [toast, setToast] = useState(null); // { message, type: 'success' | 'error', id }
