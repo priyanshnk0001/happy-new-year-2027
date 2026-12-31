@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.78.0",
     "canvas-confetti": "^1.9.3",
     "gsap": "^3.12.5",
     "howler": "^2.2.4",
