@@ -452,13 +452,14 @@ Deno.serve(async (req: Request) => {
 
   if (error) {
     // Only treat PostgreSQL 23505 as idempotent success when it specifically
-    // conflicts with the submission_id unique index.
-    const errText = `${error.message ?? ''} ${error.details ?? ''} ${(error as { constraint?: string }).constraint ?? ''}`;
+    // matches the exact idx_hny2027_visitors_submission_id_unique index.
+    const idxName = 'idx_hny2027_visitors_submission_id_unique';
+    const constraint = (error as { constraint?: string }).constraint;
+    const msg = `${error.message ?? ''} ${error.details ?? ''}`;
     const isSubmissionConflict =
       error.code === '23505' &&
       Boolean(submission_id) &&
-      (errText.includes('idx_hny2027_visitors_submission_id_unique') ||
-        /\bsubmission_id\b/.test(errText));
+      (constraint === idxName || msg.includes(idxName));
 
     if (isSubmissionConflict) {
       return jsonResponse({ ok: true, deduplicated: true }, 200, corsHeaders);

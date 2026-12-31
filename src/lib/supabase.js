@@ -24,6 +24,10 @@ export const supabase = isSupabaseConfigured
   : null;
 
 const SUBMISSION_ID_UNIQUE_INDEX = 'idx_hny2027_visitors_submission_id_unique';
+const PENDING_SUBMISSION_KEY = 'hny2027_pending_submission';
+const PENDING_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function createSubmissionUuid() {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -33,37 +37,113 @@ function createSubmissionUuid() {
 
 /**
  * Checks whether a Postgres error is specifically a unique violation on the
- * `submission_id` partial unique index (never treats unrelated 23505 errors
- * as deduplicated success).
+ * exact `idx_hny2027_visitors_submission_id_unique` index. Unrelated 23505
+ * violations are never treated as deduplicated success.
  */
 export function isSubmissionIdConflict(error, submissionId) {
   if (!error || error.code !== '23505' || !submissionId) return false;
-  const text = `${error.message ?? ''} ${error.details ?? ''} ${error.constraint ?? ''}`;
-  return text.includes(SUBMISSION_ID_UNIQUE_INDEX) || /\bsubmission_id\b/.test(text);
+  if (error.constraint === SUBMISSION_ID_UNIQUE_INDEX) return true;
+  const msg = `${error.message ?? ''} ${error.details ?? ''}`;
+  return msg.includes(SUBMISSION_ID_UNIQUE_INDEX);
 }
 
-// Tracks the latest unconfirmed logical submission so retries after a network
-// timeout or lost response reuse the exact same submission_id. Cleared once
-// the database outcome is confirmed (or replaced when a new name is submitted).
-let pendingSubmission = null;
-
-function resolveSubmissionId(nameKey, deviceId) {
-  if (
-    pendingSubmission &&
-    pendingSubmission.nameKey === nameKey &&
-    pendingSubmission.deviceId === deviceId &&
-    pendingSubmission.submissionId
-  ) {
-    return pendingSubmission.submissionId;
+// Hashes (normalized name + browser profile ID) so we NEVER persist plaintext
+// visitor names in sessionStorage.
+async function computeSubmissionFingerprint(nameKey, deviceId) {
+  const input = `${nameKey}\u0000${deviceId || ''}`;
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+      return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch {
+    // Fallback below
   }
+  // Simple non-cryptographic fallback hash when SubtleCrypto is unavailable
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `fnv-${(h >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+function readPendingSubmission() {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return null;
+    const raw = window.sessionStorage.getItem(PENDING_SUBMISSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      typeof parsed.submissionId !== 'string' ||
+      !UUID_REGEX.test(parsed.submissionId) ||
+      typeof parsed.fingerprint !== 'string' ||
+      !parsed.fingerprint ||
+      typeof parsed.expiresAt !== 'number' ||
+      Date.now() > parsed.expiresAt
+    ) {
+      window.sessionStorage.removeItem(PENDING_SUBMISSION_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    try {
+      window.sessionStorage.removeItem(PENDING_SUBMISSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    return null;
+  }
+}
+
+function writePendingSubmission(entry) {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return;
+    window.sessionStorage.setItem(PENDING_SUBMISSION_KEY, JSON.stringify(entry));
+  } catch {
+    // Ignore quota / private mode restrictions
+  }
+}
+
+// In-memory mirror for environments without sessionStorage (or concurrent calls)
+let pendingSubmissionMem = null;
+
+async function resolveSubmissionId(nameKey, deviceId) {
+  const fingerprint = await computeSubmissionFingerprint(nameKey, deviceId);
+  const stored = readPendingSubmission() || pendingSubmissionMem;
+
+  if (
+    stored &&
+    stored.fingerprint === fingerprint &&
+    UUID_REGEX.test(stored.submissionId) &&
+    Date.now() <= stored.expiresAt
+  ) {
+    pendingSubmissionMem = stored;
+    return stored.submissionId;
+  }
+
   const submissionId = createSubmissionUuid();
-  pendingSubmission = { nameKey, deviceId, submissionId };
+  const next = submissionId
+    ? { submissionId, fingerprint, expiresAt: Date.now() + PENDING_TTL_MS }
+    : null;
+  pendingSubmissionMem = next;
+  if (next) writePendingSubmission(next);
   return submissionId;
 }
 
 function clearPendingSubmission(submissionId) {
-  if (pendingSubmission && pendingSubmission.submissionId === submissionId) {
-    pendingSubmission = null;
+  if (pendingSubmissionMem && pendingSubmissionMem.submissionId === submissionId) {
+    pendingSubmissionMem = null;
+  }
+  const stored = readPendingSubmission();
+  if (stored && stored.submissionId === submissionId) {
+    try {
+      window.sessionStorage.removeItem(PENDING_SUBMISSION_KEY);
+    } catch {
+      // Ignore
+    }
   }
 }
 
@@ -84,7 +164,7 @@ export async function saveVisitorName(name) {
   const nameKey = trimmed.toLowerCase();
 
   const metadata = collectDeviceMetadata();
-  const submissionId = resolveSubmissionId(nameKey, metadata.device_id);
+  const submissionId = await resolveSubmissionId(nameKey, metadata.device_id);
 
   const payload = {
     name: trimmed,
