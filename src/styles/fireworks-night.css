@@ -865,7 +865,58 @@
   margin-top: 0.6rem;
 }
 
+/* Upper-Sky Animated Tap Guidance (Mobile Portrait Only, Zero Touch Blocking) */
+.fn-upper-tap-guide {
+  display: none;
+  position: fixed;
+  top: clamp(17dvh, 22dvh, 26dvh);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 68px;
+  height: 68px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.fn-upper-tap-ripple {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.25px solid rgba(232, 199, 123, 0.58);
+  filter: blur(0.4px);
+  opacity: 0;
+  pointer-events: none;
+  animation: upperTapRipple 2.6s ease-out infinite;
+}
+
+.fn-upper-tap-hand {
+  position: relative;
+  color: var(--gold-bright);
+  filter: drop-shadow(0 0 12px rgba(232, 199, 123, 0.7));
+  pointer-events: none;
+  animation: upperTapDown 2.6s ease-in-out infinite;
+}
+
+@keyframes upperTapDown {
+  0%, 100% { transform: translateY(-4px) scale(1); opacity: 0.72; }
+  38% { transform: translateY(5px) scale(0.9); opacity: 1; }
+  58% { transform: translateY(-2px) scale(1); opacity: 0.85; }
+}
+
+@keyframes upperTapRipple {
+  0%, 28% { transform: scale(0.45); opacity: 0; }
+  40% { transform: scale(0.65); opacity: 0.75; }
+  90%, 100% { transform: scale(1.65); opacity: 0; }
+}
+
 @media (max-width: 640px) and (orientation: portrait) {
+  .fn-upper-tap-guide {
+    display: flex;
+  }
+
   .fn-welcome-layout {
     padding-top: clamp(32vh, 42vh, 48vh);
     padding-bottom: 0;
