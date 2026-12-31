@@ -31,6 +31,28 @@ const EPHEMERAL_SALT = crypto.randomUUID();
 const ipBuckets = new Map<string, number[]>();
 const deviceBuckets = new Map<string, number[]>();
 
+function resolveEnvironmentFromOrigin(origin: string | null): 'production' | 'testing' {
+  if (!origin) return 'testing';
+  try {
+    const url = new URL(origin);
+    const normalized = `${url.protocol}//${url.host}`.toLowerCase();
+    const envProd = Deno.env.get('PRODUCTION_ORIGINS');
+    const prodOrigins = envProd
+      ? new Set(envProd.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
+      : new Set(['https://priyanshnk0001.github.io']);
+
+    if (prodOrigins.has(normalized)) {
+      return 'production';
+    }
+    if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+      return 'testing';
+    }
+  } catch {
+    // Malformed origin -> conservative testing isolation
+  }
+  return 'testing';
+}
+
 function getAllowedOrigins(): Set<string> {
   const envOrigins = Deno.env.get('ALLOWED_ORIGINS');
   if (!envOrigins) return new Set(DEFAULT_ALLOWED_ORIGINS);
@@ -427,6 +449,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: false, error: 'Server configuration error.' }, 500, corsHeaders);
   }
 
+  // Derive environment strictly from the validated request Origin header.
+  // Never trust any client-supplied environment field.
+  const environment = resolveEnvironmentFromOrigin(origin);
+
   const geo = await lookupApproximateGeo(trustedIp);
 
   const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
@@ -436,6 +462,7 @@ Deno.serve(async (req: Request) => {
   const { error } = await supabaseAdmin.from('new_year_visitors').insert([
     {
       name,
+      environment,
       submission_id,
       device_id,
       device_type,
