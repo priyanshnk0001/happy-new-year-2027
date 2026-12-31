@@ -3,40 +3,29 @@ import { Sparkles } from 'lucide-react';
 export default function WelcomeScene({ visitorName }) {
   return (
     <div className="fn-welcome-layout">
-      {/* Subtle top personalized greeting */}
       <div className="fn-welcome-top-group">
-        <span className="fn-welcome-kicker">
-          <Sparkles size={12} aria-hidden="true" />
-          <span>Made for {visitorName}</span>
-          <Sparkles size={12} aria-hidden="true" />
-        </span>
-
         <div className="fn-heading-wrap">
           <span className="fn-heading-aura" aria-hidden="true" />
           <h1 className="fn-welcome-title fn-title-sweep">
-            Light Up <span className="gold-text">the Sky</span>
+            Happy New <span className="gold-text">Year!</span>
           </h1>
         </div>
 
+        <p className="fn-welcome-hero-name gold-text">{visitorName} ✨</p>
+
         <p className="fn-welcome-sub">Every little spark makes a celebration.</p>
-        <p className="fn-welcome-name">
-          Happy New Year, <em>{visitorName}</em>!
+        <p className="fn-welcome-greeting">
+          Wishing you a year full of happiness, love &amp; new beginnings.
         </p>
       </div>
 
-      {/* Dedicated central luminous glass orb with orbiting trails & internal sparkles */}
+      {/* Subtle clean central glass orb without distracting concentric rings */}
       <div className="fn-orb-showcase" aria-hidden="true">
-        <span className="fn-orbit fn-orbit-1" />
-        <span className="fn-orbit fn-orbit-2" />
-        <span className="fn-orbit-dot fn-orbit-dot-a" />
-        <span className="fn-orbit-dot fn-orbit-dot-b" />
-
         <div className="fn-glass-orb">
           <span className="fn-orb-sheen" />
           <span className="fn-orb-spark s1" />
           <span className="fn-orb-spark s2" />
           <span className="fn-orb-spark s3" />
-          <span className="fn-orb-spark s4" />
           <span className="fn-orb-core-glow" />
         </div>
       </div>

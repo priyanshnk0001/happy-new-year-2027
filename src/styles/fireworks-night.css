@@ -30,10 +30,7 @@
   align-items: center;
   justify-content: center;
   padding:
-    max(4.8rem, calc(var(--safe-top) + 3.8rem))
-    max(1.1rem, var(--safe-right))
-    max(5.5rem, calc(var(--safe-bottom) + 4.8rem))
-    max(1.1rem, var(--safe-left));
+    max(4.8rem, calc(var(--safe-top) + 3.8rem)) max(1.1rem, var(--safe-right)) max(5.5rem, calc(var(--safe-bottom) + 4.8rem)) max(1.1rem, var(--safe-left));
   text-align: center;
 }
 
@@ -57,7 +54,7 @@
   gap: clamp(0.7rem, 2vh, 1.2rem);
 }
 
-/* Stage 01: Lower-Anchored Personalized Welcome Screen (Upper 40-45% open for fireworks) */
+/* Stage 01: Lower-Anchored Personalized Welcome Screen (Upper sky open for fireworks) */
 .fn-welcome-layout {
   width: 100%;
   max-width: 720px;
@@ -66,9 +63,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: clamp(0.55rem, 1.5vh, 1.05rem);
-  padding-top: clamp(28vh, 38vh, 44vh);
-  padding-bottom: clamp(0.45rem, 1.6vh, 1.25rem);
+  gap: clamp(0.5rem, 1.4vh, 0.95rem);
+  padding-top: clamp(32vh, 42vh, 48vh);
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0.5rem));
   pointer-events: none;
 }
 
@@ -101,10 +98,10 @@
 
 .fn-heading-aura {
   position: absolute;
-  inset: -45% -28%;
+  inset: -32% -20%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(232, 199, 123, 0.24) 0%, rgba(136, 116, 255, 0.1) 48%, transparent 74%);
-  filter: blur(28px);
+  background: radial-gradient(circle, rgba(232, 199, 123, 0.14) 0%, transparent 70%);
+  filter: blur(22px);
   pointer-events: none;
   z-index: -1;
 }
@@ -112,24 +109,23 @@
 .fn-welcome-title {
   position: relative;
   font-family: var(--font-display);
-  font-size: clamp(2.15rem, 9.2vw, 5.4rem);
+  font-size: clamp(2.35rem, 10.6vw, 4.4rem);
   font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 0.98;
+  letter-spacing: -0.03em;
+  line-height: 1.02;
   text-transform: uppercase;
-  text-shadow: 0 10px 38px rgba(5, 6, 16, 0.65);
+  text-shadow: 0 6px 24px rgba(5, 6, 16, 0.55);
+  max-width: 100%;
 }
 
 .fn-title-sweep {
-  background: linear-gradient(
-    110deg,
-    #ffffff 0%,
-    #ffffff 36%,
-    #f9e8be 50%,
-    #e8c77b 58%,
-    #ffffff 74%,
-    #ffffff 100%
-  );
+  background: linear-gradient(110deg,
+      #ffffff 0%,
+      #ffffff 36%,
+      #f9e8be 50%,
+      #e8c77b 58%,
+      #ffffff 74%,
+      #ffffff 100%);
   background-size: 260% 100%;
   -webkit-background-clip: text;
   background-clip: text;
@@ -145,28 +141,43 @@
 }
 
 @keyframes headingGoldSweep {
-  0% { background-position: 115% 0; }
-  60%, 100% { background-position: -35% 0; }
+  0% {
+    background-position: 115% 0;
+  }
+
+  60%,
+  100% {
+    background-position: -35% 0;
+  }
+}
+
+.fn-welcome-hero-name {
+  margin-top: 0.12rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.56rem, 6.4vw, 2.2rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  text-transform: uppercase;
+  text-shadow: 0 2px 18px rgba(232, 199, 123, 0.22);
 }
 
 .fn-welcome-sub {
+  margin-top: 0.25rem;
   font-family: var(--font-serif);
-  font-size: clamp(1.18rem, 3.2vw, 1.7rem);
+  font-size: clamp(0.95rem, 3.8vw, 1.15rem);
   font-style: italic;
-  color: rgba(255, 255, 255, 0.88);
-  text-shadow: 0 2px 16px rgba(5, 6, 16, 0.85);
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.84);
 }
 
-.fn-welcome-name {
-  font-family: var(--font-serif);
-  font-size: clamp(1.32rem, 3.6vw, 1.95rem);
-  color: var(--text-primary);
-  text-shadow: 0 2px 18px rgba(5, 6, 16, 0.85);
-}
-
-.fn-welcome-name em {
-  color: var(--gold-bright);
-  font-style: italic;
+.fn-welcome-greeting {
+  font-family: var(--font-ui);
+  font-size: clamp(0.88rem, 3.6vw, 1.02rem);
+  font-weight: 400;
+  line-height: 1.48;
+  color: rgba(255, 250, 240, 0.86);
+  max-width: 30ch;
 }
 
 /* Central Enhanced Glass Orb Showcase */
@@ -203,13 +214,23 @@
 }
 
 @keyframes orbitSpin1 {
-  from { transform: rotateX(68deg) rotateZ(-22deg); }
-  to { transform: rotateX(68deg) rotateZ(338deg); }
+  from {
+    transform: rotateX(68deg) rotateZ(-22deg);
+  }
+
+  to {
+    transform: rotateX(68deg) rotateZ(338deg);
+  }
 }
 
 @keyframes orbitSpin2 {
-  from { transform: rotateX(68deg) rotateZ(28deg); }
-  to { transform: rotateX(68deg) rotateZ(388deg); }
+  from {
+    transform: rotateX(68deg) rotateZ(28deg);
+  }
+
+  to {
+    transform: rotateX(68deg) rotateZ(388deg);
+  }
 }
 
 .fn-orbit-dot {
@@ -236,8 +257,17 @@
 }
 
 @keyframes orbDotPulse {
-  0%, 100% { transform: scale(0.8); opacity: 0.55; }
-  50% { transform: scale(1.35); opacity: 1; }
+
+  0%,
+  100% {
+    transform: scale(0.8);
+    opacity: 0.55;
+  }
+
+  50% {
+    transform: scale(1.35);
+    opacity: 1;
+  }
 }
 
 .fn-glass-orb {
@@ -258,8 +288,15 @@
 }
 
 @keyframes glassOrbBreath {
-  0%, 100% { transform: scale(0.96); }
-  50% { transform: scale(1.04); }
+
+  0%,
+  100% {
+    transform: scale(0.96);
+  }
+
+  50% {
+    transform: scale(1.04);
+  }
 }
 
 .fn-orb-sheen {
@@ -291,14 +328,42 @@
   animation: orbSparkDrift 3.8s ease-in-out infinite;
 }
 
-.fn-orb-spark.s1 { left: 28%; top: 56%; animation-delay: 0s; }
-.fn-orb-spark.s2 { left: 62%; top: 38%; animation-delay: 0.9s; }
-.fn-orb-spark.s3 { left: 48%; top: 72%; animation-delay: 1.7s; }
-.fn-orb-spark.s4 { left: 70%; top: 64%; animation-delay: 2.3s; }
+.fn-orb-spark.s1 {
+  left: 28%;
+  top: 56%;
+  animation-delay: 0s;
+}
+
+.fn-orb-spark.s2 {
+  left: 62%;
+  top: 38%;
+  animation-delay: 0.9s;
+}
+
+.fn-orb-spark.s3 {
+  left: 48%;
+  top: 72%;
+  animation-delay: 1.7s;
+}
+
+.fn-orb-spark.s4 {
+  left: 70%;
+  top: 64%;
+  animation-delay: 2.3s;
+}
 
 @keyframes orbSparkDrift {
-  0%, 100% { opacity: 0.2; transform: translateY(0) scale(0.8); }
-  50% { opacity: 1; transform: translateY(-10px) scale(1.3); }
+
+  0%,
+  100% {
+    opacity: 0.2;
+    transform: translateY(0) scale(0.8);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-10px) scale(1.3);
+  }
 }
 
 /* Personalized Tap Instruction & Ripple Indicator */
@@ -330,8 +395,17 @@
 }
 
 @keyframes ctaSparkPulse {
-  0%, 100% { opacity: 0.45; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1.2); }
+
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
 }
 
 .fn-tap-indicator {
@@ -355,8 +429,15 @@
 }
 
 @keyframes tapRippleExpand {
-  0% { transform: scale(0.45); opacity: 0.85; }
-  100% { transform: scale(1.55); opacity: 0; }
+  0% {
+    transform: scale(0.45);
+    opacity: 0.85;
+  }
+
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
 }
 
 .fn-tap-icon {
@@ -368,9 +449,19 @@
 }
 
 @keyframes tapFingerBob {
-  0%, 100% { transform: translateY(0) scale(1); }
-  45% { transform: translateY(4px) scale(0.92); }
-  65% { transform: translateY(0) scale(1); }
+
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  45% {
+    transform: translateY(4px) scale(0.92);
+  }
+
+  65% {
+    transform: translateY(0) scale(1);
+  }
 }
 
 .fn-hold-wrap {
@@ -522,8 +613,16 @@
 }
 
 @keyframes caretBlink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0; }
+
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
 }
 
 .fn-inline-actions {
@@ -579,17 +678,13 @@
 .fn-photo-frame.is-visible:not(.is-focused) {
   opacity: 0.96;
   transform:
-    translate(calc(-50% + var(--frame-x)), calc(-50% + var(--frame-y)))
-    scale(0.92)
-    rotate(var(--frame-angle));
+    translate(calc(-50% + var(--frame-x)), calc(-50% + var(--frame-y))) scale(0.92) rotate(var(--frame-angle));
 }
 
 .fn-photo-stage.is-collage .fn-photo-frame.is-visible {
   opacity: 1;
   transform:
-    translate(calc(-50% + var(--frame-x)), calc(-50% + var(--frame-y)))
-    scale(0.94)
-    rotate(var(--frame-angle));
+    translate(calc(-50% + var(--frame-x)), calc(-50% + var(--frame-y))) scale(0.94) rotate(var(--frame-angle));
 }
 
 .fn-photo-img-wrap {
@@ -672,10 +767,7 @@
   align-items: center;
   justify-content: center;
   padding:
-    max(4.8rem, calc(var(--safe-top) + 3.8rem))
-    max(1.25rem, var(--safe-right))
-    max(2.6rem, calc(var(--safe-bottom) + 1.8rem))
-    max(1.25rem, var(--safe-left));
+    max(4.8rem, calc(var(--safe-top) + 3.8rem)) max(1.25rem, var(--safe-right)) max(2.6rem, calc(var(--safe-bottom) + 1.8rem)) max(1.25rem, var(--safe-left));
   pointer-events: none;
 }
 
@@ -696,8 +788,17 @@
 }
 
 @keyframes emDustFloat {
-  0%, 100% { transform: translateY(0) scale(0.8); opacity: 0.18; }
-  50% { transform: translateY(-16px) scale(1.2); opacity: 0.72; }
+
+  0%,
+  100% {
+    transform: translateY(0) scale(0.8);
+    opacity: 0.18;
+  }
+
+  50% {
+    transform: translateY(-16px) scale(1.2);
+    opacity: 0.72;
+  }
 }
 
 .em-shell {

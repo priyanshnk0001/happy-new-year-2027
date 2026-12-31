@@ -148,9 +148,10 @@ export class FireworksEngine {
   spawnExplosionWish(x, y, text, color) {
     if (!text) return;
 
-    const maxActive = this.isMobile ? 3 : 5;
-    if (this.floatingWishes.length >= maxActive) {
-      return; // Prioritize readability when sky already has enough simultaneous wishes
+    // Never silently drop a user-triggered wish: evict the oldest if at visual capacity
+    const maxActive = this.isMobile ? 4 : 6;
+    while (this.floatingWishes.length >= maxActive) {
+      this.floatingWishes.shift();
     }
 
     const ctx = this.ctx;
@@ -220,8 +221,13 @@ export class FireworksEngine {
       }
     }
 
-    // Never relocate a wish across the screen or near the bottom — skip only text if crowded
-    if (!chosen || !chosenRect) return;
+    // Never drop a user-triggered wish: if all local offsets overlap, place right at clamped explosion center
+    if (!chosen || !chosenRect) {
+      const cx = clampX(x);
+      const cy = clampY(y);
+      chosen = { cx, cy };
+      chosenRect = this.getWishRect(cx, cy, boxW, boxH, 0);
+    }
 
     this.floatingWishes.push({
       lines,

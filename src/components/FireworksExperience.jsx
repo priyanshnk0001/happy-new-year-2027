@@ -3,10 +3,11 @@ import gsap from 'gsap';
 import { Sparkles } from 'lucide-react';
 import FireworksCanvas from './FireworksCanvas';
 import WelcomeScene from './WelcomeScene';
+import RoseGivingScene from './RoseGivingScene';
 import EmotionalMessageOverlay from './EmotionalMessageOverlay';
 import { audioEngine } from '../utils/audioEngine';
 
-const TARGET_EXPLOSIONS = 7;
+const TARGET_EXPLOSIONS = 5;
 
 export default function FireworksExperience({
   visitorName,
@@ -15,28 +16,21 @@ export default function FireworksExperience({
   onCameraShake,
   reducedMotion = false,
 }) {
-  // 'welcome' -> 'fireworks' -> 'transition' -> 'message'
+  // 'welcome' -> 'fireworks' -> 'finale' (rose + emotional message start simultaneously at 5!)
   const [phase, setPhase] = useState('welcome');
   const [explosionCount, setExplosionCount] = useState(0);
   const fwRef = useRef(null);
   const stageContentRef = useRef(null);
+  const explosionCountRef = useRef(0);
   const messageTriggeredRef = useRef(false);
-  const transitionTimerRef = useRef(null);
-
-  const clearTransitionTimer = useCallback(() => {
-    if (transitionTimerRef.current) {
-      clearTimeout(transitionTimerRef.current);
-      transitionTimerRef.current = null;
-    }
-  }, []);
 
   useEffect(() => {
-    const moodMap = { welcome: 1, fireworks: 2, transition: 3, message: 7 };
+    const moodMap = { welcome: 1, fireworks: 2, finale: 7 };
     onStageChange?.(moodMap[phase] ?? 1);
   }, [phase, onStageChange]);
 
   useEffect(() => {
-    if (!stageContentRef.current || phase === 'message') return undefined;
+    if (!stageContentRef.current || phase === 'finale') return undefined;
     const ctx = gsap.context(() => {
       gsap.fromTo(
         stageContentRef.current,
@@ -47,38 +41,32 @@ export default function FireworksExperience({
     return () => ctx.revert();
   }, [phase, reducedMotion]);
 
-  // Subtle opening ambient salvo (does NOT count toward the 7 user explosions)
+  // Subtle opening ambient salvo (does NOT count toward the 5 user explosions or spawn wishes)
   useEffect(() => {
     if (phase === 'welcome') {
       fwRef.current?.launchSalvo(2, false);
     }
   }, [phase]);
 
-  useEffect(() => clearTransitionTimer, [clearTransitionTimer]);
-
-  // Count EVERY completed firework explosion — never on launch!
+  // Count EVERY completed user-triggered explosion ONCE — zero delay when hitting 5!
   const handleExplosion = useCallback(
     ({ isUserTriggered }) => {
       if (!isUserTriggered || messageTriggeredRef.current) return;
 
-      setExplosionCount((prev) => {
-        const next = prev + 1;
-        if (next >= TARGET_EXPLOSIONS && !messageTriggeredRef.current) {
-          messageTriggeredRef.current = true;
-          setPhase('transition');
-          onOrbPulse?.();
-          onCameraShake?.();
-          // Allow the 7th explosion's sparkling animation to complete, then clear wishes & show message
-          transitionTimerRef.current = window.setTimeout(() => {
-            fwRef.current?.clearWishes();
-            setPhase('message');
-            audioEngine.playChime(523.25, 0.12);
-          }, reducedMotion ? 600 : 1950);
-        }
-        return next;
-      });
+      explosionCountRef.current += 1;
+      const next = explosionCountRef.current;
+      setExplosionCount(next);
+
+      if (next === TARGET_EXPLOSIONS && !messageTriggeredRef.current) {
+        messageTriggeredRef.current = true;
+        onOrbPulse?.();
+        onCameraShake?.();
+        // Zero setTimeout: start rose AND emotional message in this exact event cycle
+        setPhase('finale');
+        audioEngine.playChime(659.25, 0.12);
+      }
     },
-    [onOrbPulse, onCameraShake, reducedMotion]
+    [onOrbPulse, onCameraShake]
   );
 
   const handleFirstTap = useCallback(() => {
@@ -86,16 +74,15 @@ export default function FireworksExperience({
   }, []);
 
   const handleReplay = useCallback(() => {
-    clearTransitionTimer();
     fwRef.current?.clearWishes();
+    explosionCountRef.current = 0;
     messageTriggeredRef.current = false;
     setExplosionCount(0);
     setPhase('welcome');
     audioEngine.softResetForReplay();
-  }, [clearTransitionTimer]);
+  }, []);
 
-  const ambientRate =
-    phase === 'welcome' ? 3600 : phase === 'fireworks' ? 2800 : phase === 'transition' ? 6500 : 5200;
+  const ambientRate = phase === 'welcome' ? 3600 : phase === 'fireworks' ? 2800 : 5200;
 
   return (
     <div className="fn-root">
@@ -103,21 +90,21 @@ export default function FireworksExperience({
       <FireworksCanvas
         ref={fwRef}
         visitorName={visitorName}
-        interactive
+        interactive={phase === 'welcome' || phase === 'fireworks' || phase === 'finale'}
         ambientIntervalMs={ambientRate}
         reducedMotion={reducedMotion}
         onFirstTap={handleFirstTap}
         onExplosion={handleExplosion}
       />
 
-      {/* Cinematic dim + subtle golden ambient glow during transition & emotional message */}
+      {/* Cinematic dim + subtle golden ambient glow during rose & emotional message */}
       <div
-        className={`em-dim-backdrop ${phase === 'transition' || phase === 'message' ? 'is-active' : ''}`}
+        className={`em-dim-backdrop ${phase === 'finale' ? 'is-active' : ''}`}
         aria-hidden="true"
       />
 
       {/* Pass-through HUD so every tap launches a firework */}
-      {phase !== 'message' && (
+      {phase !== 'finale' && (
         <div ref={stageContentRef} className="fn-stage-layer pass-through">
           {phase === 'welcome' && <WelcomeScene visitorName={visitorName} />}
 
@@ -130,33 +117,25 @@ export default function FireworksExperience({
               </span>
             </div>
           )}
-
-          {phase === 'transition' && (
-            <div className="fn-fireworks-hud">
-              <p className="fn-tap-prompt">A little note for you, {visitorName}...</p>
-            </div>
-          )}
         </div>
       )}
 
-      {/* Emotional personalized message revealed after exactly 7 completed explosions */}
-      {phase === 'message' && (
-        <EmotionalMessageOverlay
-          visitorName={visitorName}
-          onReplay={handleReplay}
-          reducedMotion={reducedMotion}
-        />
+      {/* Rose scene AND emotional personalized message mount & play SIMULTANEOUSLY at 5 */}
+      {phase === 'finale' && (
+        <>
+          <RoseGivingScene visitorName={visitorName} reducedMotion={reducedMotion} />
+          <EmotionalMessageOverlay
+            visitorName={visitorName}
+            onReplay={handleReplay}
+            reducedMotion={reducedMotion}
+          />
+        </>
       )}
 
       {/* Minimal footer hint (hidden on welcome so personalized tap prompt stays unique) */}
       {phase === 'fireworks' && (
         <footer className="stage-bottom-bar" aria-label="Interaction hint">
           <span className="footer-whisper">Tap anywhere to light up the sky ✨</span>
-        </footer>
-      )}
-      {phase === 'transition' && (
-        <footer className="stage-bottom-bar" aria-label="Transition status">
-          <span className="footer-whisper">Hold on to this moment...</span>
         </footer>
       )}
     </div>

@@ -69,7 +69,6 @@ export default function EmotionalMessageOverlay({ visitorName, onReplay, reduced
       count: totalChars,
       duration: Math.max(4.5, totalChars * 0.032),
       ease: 'none',
-      delay: 0.45,
       onUpdate: () => {
         setTypedCount(Math.floor(proxy.count));
       },

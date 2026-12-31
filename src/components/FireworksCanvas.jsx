@@ -10,6 +10,7 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
   const engineRef = useRef(null);
   const nameRef = useRef(visitorName);
   const onExplosionRef = useRef(onExplosion);
+  const lastLaunchRef = useRef({ time: 0, pointerId: null });
   nameRef.current = visitorName;
   onExplosionRef.current = onExplosion;
 
@@ -96,18 +97,20 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
     onFirstTap?.();
   };
 
+  // Single unified pointer handler — prevents double-fires from pointerdown + touchstart + click
   const handlePointerDown = (e) => {
-    if (e.pointerType === 'touch') return; // Handled by multi-touch listener
+    if (!interactive || !engineRef.current) return;
     if (e.target.closest('button, a, input, [role="dialog"]')) return;
-    fireAt(e.clientX, e.clientY, true, false);
-  };
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
 
-  const handleTouchStart = (e) => {
-    if (e.target.closest('button, a, input, [role="dialog"]')) return;
-    for (let i = 0; i < e.changedTouches.length; i++) {
-      const t = e.changedTouches[i];
-      fireAt(t.clientX, t.clientY, i === 0, i === 0);
+    const now = performance.now();
+    // Deduplicate rapid duplicate events for the same tap
+    if (now - lastLaunchRef.current.time < 90 && lastLaunchRef.current.pointerId === e.pointerId) {
+      return;
     }
+    lastLaunchRef.current = { time: now, pointerId: e.pointerId };
+
+    fireAt(e.clientX, e.clientY, true, e.pointerType === 'touch');
   };
 
   return (
@@ -115,7 +118,6 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
       ref={canvasRef}
       className={`fn-fireworks-canvas ${interactive ? 'is-interactive' : ''}`}
       onPointerDown={handlePointerDown}
-      onTouchStart={handleTouchStart}
       aria-hidden="true"
     />
   );

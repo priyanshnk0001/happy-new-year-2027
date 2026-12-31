@@ -14,24 +14,24 @@ function isWebGLAvailable() {
   }
 }
 
-// Per-scene visual moods so the cosmic background evolves across all 8 scenes
+// Per-scene visual moods — kept calm and uncluttered behind welcome typography
 const SCENE_MOODS = [
   // 0: Arrival — minimal stars and atmospheric darkness
-  { orbScale: 0.72, orbInt: 0.62, orbZ: -4.2, ribbonOp: 0.1, starSpeed: 0.006, dustOp: 0.35, fogDensity: 0.022, camZ: 21, bloom: 0.3 },
-  // 1: Personal Name Reveal — golden dust gathers, luminous trails
-  { orbScale: 1.05, orbInt: 0.92, orbZ: -4.5, ribbonOp: 0.32, starSpeed: 0.015, dustOp: 0.92, fogDensity: 0.015, camZ: 18.5, bloom: 0.42 },
-  // 2: Grand 2027 Reveal — metallic luminous expansion
-  { orbScale: 1.55, orbInt: 0.56, orbZ: -7.5, ribbonOp: 0.72, starSpeed: 0.028, dustOp: 1.0, fogDensity: 0.01, camZ: 16.8, bloom: 0.52 },
-  // 3: Personal Wish — soft golden & blue calm ambience
-  { orbScale: 1.25, orbInt: 0.48, orbZ: -8.0, ribbonOp: 0.34, starSpeed: 0.01, dustOp: 0.65, fogDensity: 0.014, camZ: 19.5, bloom: 0.32 },
-  // 4: Magic Envelope — concentrated warm glow
-  { orbScale: 0.92, orbInt: 0.78, orbZ: -5.8, ribbonOp: 0.22, starSpeed: 0.008, dustOp: 0.72, fogDensity: 0.016, camZ: 18.8, bloom: 0.38 },
+  { orbScale: 0.55, orbInt: 0.24, orbZ: -7.5, ribbonOp: 0.0, starSpeed: 0.006, dustOp: 0.42, fogDensity: 0.022, camZ: 21, bloom: 0.26 },
+  // 1: Welcome — subtle deep glow so lower welcome text & glass orb stay razor sharp
+  { orbScale: 0.65, orbInt: 0.2, orbZ: -9.5, ribbonOp: 0.0, starSpeed: 0.011, dustOp: 0.78, fogDensity: 0.016, camZ: 19.5, bloom: 0.3 },
+  // 2: Fireworks — open cosmic sky
+  { orbScale: 0.8, orbInt: 0.22, orbZ: -10.5, ribbonOp: 0.0, starSpeed: 0.018, dustOp: 0.88, fogDensity: 0.012, camZ: 18.0, bloom: 0.36 },
+  // 3: Transition — calm anticipation
+  { orbScale: 0.9, orbInt: 0.3, orbZ: -9.0, ribbonOp: 0.06, starSpeed: 0.01, dustOp: 0.65, fogDensity: 0.014, camZ: 19.5, bloom: 0.3 },
+  // 4: Rose scene — soft warm ambience
+  { orbScale: 0.72, orbInt: 0.28, orbZ: -8.5, ribbonOp: 0.05, starSpeed: 0.008, dustOp: 0.65, fogDensity: 0.016, camZ: 19.2, bloom: 0.3 },
   // 5: Constellation — deep cosmic expanse
-  { orbScale: 0.4, orbInt: 0.18, orbZ: -12.0, ribbonOp: 0.08, starSpeed: 0.005, dustOp: 0.45, fogDensity: 0.009, camZ: 21.5, bloom: 0.28 },
-  // 6: Big Celebration — dynamic bright burst energy
-  { orbScale: 1.85, orbInt: 0.65, orbZ: -8.5, ribbonOp: 0.85, starSpeed: 0.036, dustOp: 1.0, fogDensity: 0.008, camZ: 16.2, bloom: 0.56 },
-  // 7: Final Moment — serene golden glow
-  { orbScale: 1.38, orbInt: 0.58, orbZ: -7.0, ribbonOp: 0.46, starSpeed: 0.012, dustOp: 0.88, fogDensity: 0.012, camZ: 19.0, bloom: 0.4 },
+  { orbScale: 0.4, orbInt: 0.16, orbZ: -12.0, ribbonOp: 0.04, starSpeed: 0.005, dustOp: 0.45, fogDensity: 0.009, camZ: 21.5, bloom: 0.26 },
+  // 6: Big Celebration — radiant atmosphere
+  { orbScale: 1.1, orbInt: 0.34, orbZ: -10.0, ribbonOp: 0.14, starSpeed: 0.028, dustOp: 0.95, fogDensity: 0.009, camZ: 17.5, bloom: 0.42 },
+  // 7: Final Message — serene golden dust
+  { orbScale: 0.85, orbInt: 0.24, orbZ: -9.5, ribbonOp: 0.0, starSpeed: 0.01, dustOp: 0.82, fogDensity: 0.013, camZ: 19.5, bloom: 0.32 },
 ];
 
 export function createCosmicScene(container, options = {}) {
