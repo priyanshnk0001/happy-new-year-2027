@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import IntroScreen from './components/IntroScreen';
 import FireworksExperience from './components/FireworksExperience';
 import SoundController from './components/SoundController';
@@ -8,6 +9,7 @@ import { useReducedMotion } from './hooks/useReducedMotion';
 import { audioEngine } from './utils/audioEngine';
 
 const ThreeScene = lazy(() => import('./components/ThreeScene'));
+const FloatingWishesScene = lazy(() => import('./components/FloatingWishes/FloatingWishesScene'));
 
 export default function App() {
   const { visitorName, hasEntered, setHasEntered, submitName } = usePersonalization();
@@ -17,6 +19,20 @@ export default function App() {
   const [pulseSignal, setPulseSignal] = useState(0);
   const [shakeSignal, setShakeSignal] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
+  const [showWishes, setShowWishes] = useState(
+    () => typeof window !== 'undefined' && window.location.hash === '#/wishes'
+  );
+  const [wishesAutoOpenModal, setWishesAutoOpenModal] = useState(false);
+
+  const handleOpenWishesFromMessage = useCallback(() => {
+    setWishesAutoOpenModal(true);
+    setShowWishes(true);
+  }, []);
+
+  const handleCloseWishes = useCallback(() => {
+    setShowWishes(false);
+    setWishesAutoOpenModal(false);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -107,6 +123,18 @@ export default function App() {
         </div>
 
         <div className="chrome-actions">
+          <button
+            type="button"
+            className="wishes-trigger-pill"
+            onClick={() => {
+              setWishesAutoOpenModal(false);
+              setShowWishes(true);
+            }}
+            aria-label="Open Floating Wishes"
+          >
+            <Sparkles size={14} aria-hidden="true" />
+            <span>Wishes</span>
+          </button>
           <SoundController soundEnabled={soundEnabled} onToggle={handleToggleSound} />
         </div>
       </header>
@@ -125,9 +153,21 @@ export default function App() {
             onStageChange={setSceneMood}
             onOrbPulse={handleOrbPulse}
             onCameraShake={handleCameraShake}
+            onOpenWishes={handleOpenWishesFromMessage}
             reducedMotion={reducedMotion}
           />
         </main>
+      )}
+
+      {showWishes && (
+        <Suspense fallback={null}>
+          <FloatingWishesScene
+            visitorName={visitorName}
+            autoOpenModal={wishesAutoOpenModal}
+            onClose={handleCloseWishes}
+            reducedMotion={reducedMotion}
+          />
+        </Suspense>
       )}
     </div>
   );

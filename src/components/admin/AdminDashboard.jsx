@@ -39,6 +39,7 @@ import {
 import VisitorActivityChart from './VisitorActivityChart';
 import VisitorInsightsCharts from './VisitorInsightsCharts';
 import DetailDrawer from './DetailDrawer';
+import AdminWishesTab from './AdminWishesTab';
 
 const PAGE_SIZE = 25;
 const AUTO_REFRESH_MS = 30000;
@@ -70,6 +71,8 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
   const [selectedNameKey, setSelectedNameKey] = useState(null);
   const [copiedDeviceId, setCopiedDeviceId] = useState(null);
+  const [wishesRefreshTick, setWishesRefreshTick] = useState(0);
+  const [wishesExportFn, setWishesExportFn] = useState(null);
 
   const handleCopyDeviceId = async (deviceId) => {
     if (!deviceId) return;
@@ -306,7 +309,18 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
     setSidebarOpen(false);
   };
 
+  const handleRefresh = () => {
+    fetchVisitors(true);
+    if (activeTab === 'wishes') {
+      setWishesRefreshTick((t) => t + 1);
+    }
+  };
+
   const handleExport = () => {
+    if (activeTab === 'wishes' && typeof wishesExportFn === 'function') {
+      wishesExportFn();
+      return;
+    }
     exportVisitorsToCsv(filteredRecords);
   };
 
@@ -320,6 +334,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
     visitors: 'Visitor Management',
     devices: 'Browser Profiles & Repeats',
     names: 'Matching Names Across Profiles',
+    wishes: 'Floating Wishes Moderation',
   };
 
   return (
@@ -407,6 +422,14 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
             <span>Matching Names</span>
             <span className="adm-nav-badge">{stats.multiDeviceNamesCount}</span>
           </button>
+          <button
+            type="button"
+            className={`adm-nav-item ${activeTab === 'wishes' ? 'is-active' : ''}`}
+            onClick={() => handleNav('wishes')}
+          >
+            <Sparkles size={18} aria-hidden="true" />
+            <span>Floating Wishes</span>
+          </button>
         </nav>
 
         <div className="adm-sidebar-footer">
@@ -457,7 +480,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
             <button
               type="button"
               className="adm-btn-secondary"
-              onClick={() => fetchVisitors(true)}
+              onClick={handleRefresh}
               disabled={refreshing}
             >
               <RefreshCw size={15} className={refreshing ? 'adm-spin' : ''} aria-hidden="true" />
@@ -467,7 +490,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
               type="button"
               className="adm-btn-primary adm-btn-sm"
               onClick={handleExport}
-              disabled={filteredRecords.length === 0}
+              disabled={activeTab !== 'wishes' && filteredRecords.length === 0}
             >
               <Download size={15} aria-hidden="true" />
               <span className="adm-hide-xs">Export CSV</span>
@@ -1013,6 +1036,15 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
                 </div>
               )}
             </section>
+          )}
+
+          {/* FLOATING WISHES MODERATION TAB (follows global sidebar environment) */}
+          {activeTab === 'wishes' && (
+            <AdminWishesTab
+              activeEnv={activeEnv}
+              refreshSignal={wishesRefreshTick}
+              onRegisterExport={setWishesExportFn}
+            />
           )}
 
           {/* Privacy Disclosure Footer */}

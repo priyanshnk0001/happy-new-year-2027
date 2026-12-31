@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { RotateCcw } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import {
   EMOTIONAL_MESSAGE_PARAGRAPHS,
   EMOTIONAL_FINAL_LINE,
@@ -40,7 +40,11 @@ const GOLD_SPECKS = Array.from({ length: 14 }, (_, i) => ({
   dur: `${4.5 + (i % 4)}s`,
 }));
 
-export default function EmotionalMessageOverlay({ visitorName, onReplay, reducedMotion = false }) {
+export default function EmotionalMessageOverlay({
+  visitorName,
+  onOpenWishes,
+  reducedMotion = false,
+}) {
   const containerRef = useRef(null);
   const scrollBodyRef = useRef(null);
   const lastScrollHeightRef = useRef(0);
@@ -187,9 +191,13 @@ export default function EmotionalMessageOverlay({ visitorName, onReplay, reduced
                 {EMOTIONAL_FINAL_LINE}
               </p>
               <div className="em-action-row em-finale-reveal">
-                <button type="button" className="btn-primary" onClick={onReplay}>
-                  <RotateCcw size={16} aria-hidden="true" />
-                  <span>Replay Experience</span>
+                <button
+                  type="button"
+                  className="btn-primary em-wish-cta"
+                  onClick={onOpenWishes}
+                >
+                  <Sparkles size={16} aria-hidden="true" />
+                  <span>Write Your Wish / Thought for This New Year ✨</span>
                 </button>
               </div>
             </>
