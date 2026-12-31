@@ -81,7 +81,8 @@ export default function DetailDrawer({ mode, deviceProfile, nameProfile, onClose
                 <div className="adm-meta-tile">
                   <span className="adm-meta-label">First / Latest (IST)</span>
                   <strong>
-                    {formatISTDate(deviceProfile.firstSubmittedAt)} → {formatISTDate(deviceProfile.latestSubmittedAt)}
+                    {formatISTDate(deviceProfile.firstSubmittedAt)}, {formatISTTime(deviceProfile.firstSubmittedAt)}
+                    <br />→ {formatISTDate(deviceProfile.latestSubmittedAt)}, {formatISTTime(deviceProfile.latestSubmittedAt)}
                   </strong>
                 </div>
               </div>

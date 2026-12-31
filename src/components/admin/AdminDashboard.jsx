@@ -23,6 +23,8 @@ import {
   ExternalLink,
   ShieldCheck,
   Filter,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import {
@@ -66,6 +68,20 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
   const [drawerMode, setDrawerMode] = useState(null); // 'device' | 'name' | null
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
   const [selectedNameKey, setSelectedNameKey] = useState(null);
+  const [copiedDeviceId, setCopiedDeviceId] = useState(null);
+
+  const handleCopyDeviceId = async (deviceId) => {
+    if (!deviceId) return;
+    try {
+      await navigator.clipboard.writeText(deviceId);
+      setCopiedDeviceId(deviceId);
+      window.setTimeout(() => {
+        setCopiedDeviceId((cur) => (cur === deviceId ? null : cur));
+      }, 1800);
+    } catch {
+      // Clipboard API unavailable (e.g., insecure context or denied)
+    }
+  };
 
   const fetchVisitors = useCallback(async (isManual = false) => {
     if (!supabase) return;
@@ -689,6 +705,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
                         <tr>
                           <th>ID</th>
                           <th>Visitor Name</th>
+                          <th>Device ID</th>
                           <th>Device Type</th>
                           <th>Browser</th>
                           <th>Operating System</th>
@@ -703,7 +720,12 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
                         {paginatedRecords.map((row) => {
                           const profileCount = row.device_id
                             ? deviceCountMap.get(row.device_id) || 1
-                            : 1;
+                            : 0;
+                          const countLabel =
+                            profileCount === 1
+                              ? '1 submission'
+                              : `${profileCount} submissions`;
+                          const isCopied = copiedDeviceId === row.device_id;
                           return (
                             <tr key={row.id}>
                               <td className="adm-col-id">{row.id}</td>
@@ -715,15 +737,44 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
                                 >
                                   {row.name}
                                 </button>
-                                {row.device_id && profileCount > 1 && (
-                                  <button
-                                    type="button"
-                                    className="adm-mini-badge"
-                                    onClick={() => openDeviceProfile(row.device_id)}
-                                    title={`View browser profile (${profileCount} submissions)`}
-                                  >
-                                    {profileCount}×
-                                  </button>
+                              </td>
+                              <td className="adm-col-device">
+                                {row.device_id ? (
+                                  <div className="adm-device-cell">
+                                    <div className="adm-device-id-row">
+                                      <button
+                                        type="button"
+                                        className="adm-cell-link adm-mono"
+                                        onClick={() => openDeviceProfile(row.device_id)}
+                                        title={`View browser profile (${row.device_id})`}
+                                      >
+                                        {shortDeviceId(row.device_id)}
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className={`adm-copy-btn ${isCopied ? 'is-copied' : ''}`}
+                                        onClick={() => handleCopyDeviceId(row.device_id)}
+                                        title={isCopied ? 'Copied!' : 'Copy full Device ID'}
+                                        aria-label={
+                                          isCopied
+                                            ? 'Device ID copied'
+                                            : `Copy full Device ID ${row.device_id}`
+                                        }
+                                      >
+                                        {isCopied ? <Check size={13} /> : <Copy size={13} />}
+                                      </button>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      className={`adm-sub-count-btn ${profileCount > 1 ? 'is-repeat' : ''}`}
+                                      onClick={() => openDeviceProfile(row.device_id)}
+                                      title="Open device submission history"
+                                    >
+                                      {countLabel}
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <span className="adm-muted">Unknown</span>
                                 )}
                               </td>
                               <td>
