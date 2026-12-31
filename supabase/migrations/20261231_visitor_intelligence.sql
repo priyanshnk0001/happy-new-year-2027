@@ -18,6 +18,7 @@
 
 -- 1. Add nullable metadata columns (existing rows preserved intact)
 ALTER TABLE public.new_year_visitors
+  ADD COLUMN IF NOT EXISTS submission_id     TEXT,
   ADD COLUMN IF NOT EXISTS device_id         TEXT,
   ADD COLUMN IF NOT EXISTS device_type       TEXT DEFAULT 'Unknown',
   ADD COLUMN IF NOT EXISTS operating_system  TEXT,
@@ -34,6 +35,12 @@ DO $$
 DECLARE
   v_regclass regclass := 'public.new_year_visitors'::regclass;
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_hny2027_visitors_submission_id_len' AND conrelid = v_regclass) THEN
+    ALTER TABLE public.new_year_visitors
+      ADD CONSTRAINT chk_hny2027_visitors_submission_id_len
+      CHECK (submission_id IS NULL OR char_length(submission_id) <= 64);
+  END IF;
+
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'chk_hny2027_visitors_device_type' AND conrelid = v_regclass) THEN
     ALTER TABLE public.new_year_visitors
       ADD CONSTRAINT chk_hny2027_visitors_device_type
@@ -108,7 +115,8 @@ DECLARE
   v_fn_oid OID;
   v_other_table_count INT;
   v_target_table regclass := 'public.new_year_visitors'::regclass;
-  v_trigger_exists BOOLEAN;
+  v_trigger_fn_oid OID;
+  v_target_fn_oid OID;
 BEGIN
   SELECT p.oid INTO v_fn_oid
   FROM pg_proc p
@@ -166,23 +174,36 @@ BEGIN
   END;
   $fn$;
 
-  SELECT EXISTS (
-    SELECT 1
-    FROM pg_trigger t
-    WHERE t.tgrelid = v_target_table
-      AND t.tgname = 'trg_hny2027_enforce_visitor_location_integrity'
-      AND NOT t.tgisinternal
-  ) INTO v_trigger_exists;
+  SELECT p.oid INTO v_target_fn_oid
+  FROM pg_proc p
+  WHERE p.pronamespace = 'public'::regnamespace
+    AND p.proname = 'hny2027_enforce_visitor_location_integrity'
+    AND p.pronargs = 0;
 
-  IF NOT v_trigger_exists THEN
+  SELECT t.tgfoid INTO v_trigger_fn_oid
+  FROM pg_trigger t
+  WHERE t.tgrelid = v_target_table
+    AND t.tgname = 'trg_hny2027_enforce_visitor_location_integrity'
+    AND NOT t.tgisinternal;
+
+  IF v_trigger_fn_oid IS NULL THEN
     CREATE TRIGGER trg_hny2027_enforce_visitor_location_integrity
       BEFORE INSERT ON public.new_year_visitors
       FOR EACH ROW
       EXECUTE FUNCTION public.hny2027_enforce_visitor_location_integrity();
+  ELSIF v_trigger_fn_oid <> v_target_fn_oid THEN
+    RAISE EXCEPTION
+      'Migration halted: trigger trg_hny2027_enforce_visitor_location_integrity on public.new_year_visitors references an unexpected function (OID % instead of %).',
+      v_trigger_fn_oid,
+      v_target_fn_oid;
   END IF;
 END $$;
 
--- 4. Indexes for admin analytics, browser-profile history, and matching-name queries
+-- 4. Indexes for idempotency, admin analytics, browser-profile history, and matching names
+CREATE UNIQUE INDEX IF NOT EXISTS idx_hny2027_visitors_submission_id_unique
+  ON public.new_year_visitors (submission_id)
+  WHERE submission_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_hny2027_visitors_device_id
   ON public.new_year_visitors (device_id)
   WHERE device_id IS NOT NULL;

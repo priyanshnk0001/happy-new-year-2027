@@ -39,8 +39,17 @@ export async function saveVisitorName(name) {
   const trimmed = validated.name;
 
   const metadata = collectDeviceMetadata();
+  // One unique idempotency UUID per submission attempt — shared between the Edge
+  // Function call and the fallback INSERT so lost responses/retries never create
+  // duplicate rows, while separate submissions from the same device still work.
+  const submissionId =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().toLowerCase()
+      : null;
+
   const payload = {
     name: trimmed,
+    submission_id: submissionId,
     device_id: metadata.device_id,
     device_type: metadata.device_type,
     operating_system: metadata.operating_system,
@@ -72,6 +81,10 @@ export async function saveVisitorName(name) {
       .insert([payload]);
 
     if (error) {
+      // Idempotent duplicate submission_id means Edge Function already saved it.
+      if (error.code === '23505' && submissionId) {
+        return { ok: true, via: 'fallback', deduplicated: true };
+      }
       console.error('[Supabase] Fallback visitor insert failed:', error.message);
       return { ok: false, error };
     }

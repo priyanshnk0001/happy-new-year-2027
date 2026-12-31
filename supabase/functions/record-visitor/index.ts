@@ -389,6 +389,10 @@ Deno.serve(async (req: Request) => {
   }
   const name = nameResult.value;
 
+  const rawSubmissionId = cleanText(payload.submission_id, 64);
+  const submission_id =
+    rawSubmissionId && UUID_REGEX.test(rawSubmissionId) ? rawSubmissionId.toLowerCase() : null;
+
   const rawDeviceId = cleanText(payload.device_id, 64);
   const device_id = rawDeviceId && UUID_REGEX.test(rawDeviceId) ? rawDeviceId.toLowerCase() : null;
 
@@ -432,6 +436,7 @@ Deno.serve(async (req: Request) => {
   const { error } = await supabaseAdmin.from('new_year_visitors').insert([
     {
       name,
+      submission_id,
       device_id,
       device_type,
       operating_system,
@@ -446,6 +451,10 @@ Deno.serve(async (req: Request) => {
   ]);
 
   if (error) {
+    // Idempotent duplicate submission_id (Postgres unique_violation 23505)
+    if (error.code === '23505' && submission_id) {
+      return jsonResponse({ ok: true, deduplicated: true }, 200, corsHeaders);
+    }
     console.error('[record-visitor] Database insert failed.');
     return jsonResponse({ ok: false, error: 'Unable to save submission.' }, 500, corsHeaders);
   }
