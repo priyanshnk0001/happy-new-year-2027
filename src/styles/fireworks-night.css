@@ -1,0 +1,392 @@
+/* Fireworks Night — Interactive 5-Stage Experience Styles */
+
+.fn-root {
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+.fn-fireworks-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.fn-fireworks-canvas.is-interactive {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.fn-stage-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    max(4.8rem, calc(var(--safe-top) + 3.8rem))
+    max(1.1rem, var(--safe-right))
+    max(5.5rem, calc(var(--safe-bottom) + 4.8rem))
+    max(1.1rem, var(--safe-left));
+  text-align: center;
+}
+
+.fn-stage-layer.pass-through {
+  pointer-events: none;
+}
+
+.fn-stage-layer.pass-through button,
+.fn-stage-layer.pass-through a,
+.fn-stage-layer.pass-through input {
+  pointer-events: auto;
+}
+
+.fn-scene-center {
+  width: 100%;
+  max-width: 900px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.7rem, 2vh, 1.2rem);
+}
+
+/* Stage 01: Welcome + Hold-to-Light-Up Orb */
+.fn-welcome-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 9.5vw, 5.8rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.96;
+  text-transform: uppercase;
+}
+
+.fn-welcome-sub {
+  font-family: var(--font-serif);
+  font-size: clamp(1.25rem, 3.2vw, 1.85rem);
+  font-style: italic;
+  color: rgba(255, 255, 255, 0.86);
+}
+
+.fn-welcome-name {
+  font-family: var(--font-serif);
+  font-size: clamp(1.35rem, 3.5vw, 2.05rem);
+  color: var(--text-primary);
+}
+
+.fn-welcome-name em {
+  color: var(--gold-bright);
+  font-style: italic;
+}
+
+.fn-tap-whisper {
+  margin-top: 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(247, 228, 178, 0.85);
+  animation: tapWhisperPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes tapWhisperPulse {
+  0%, 100% { opacity: 0.5; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-2px); }
+}
+
+.fn-hold-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 0.5rem;
+}
+
+.fn-hold-orb {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.3s ease;
+}
+
+.fn-hold-orb.is-holding {
+  transform: scale(1.08);
+}
+
+.fn-charge-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.fn-ring-bg {
+  fill: none;
+  stroke: rgba(232, 199, 123, 0.18);
+  stroke-width: 3;
+}
+
+.fn-ring-fg {
+  fill: none;
+  stroke: #f7e4b2;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 8px rgba(232, 199, 123, 0.8));
+}
+
+.fn-hold-core {
+  width: 78px;
+  height: 78px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #161108;
+  background: radial-gradient(circle at 30% 28%, #fff7e0 0%, #e8c77b 48%, #a9823c 100%);
+  box-shadow:
+    0 0 36px rgba(232, 199, 123, 0.48),
+    0 0 70px rgba(136, 116, 255, 0.28);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+
+.fn-hold-orb.is-holding .fn-hold-core {
+  box-shadow:
+    0 0 58px rgba(255, 232, 175, 0.9),
+    0 0 110px rgba(136, 116, 255, 0.55);
+  transform: scale(1.05);
+}
+
+.fn-hold-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+/* Stage 02: Interactive Fireworks HUD */
+.fn-fireworks-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.fn-tap-prompt {
+  font-family: var(--font-serif);
+  font-size: clamp(1.5rem, 4.2vw, 2.55rem);
+  font-style: italic;
+  color: rgba(255, 248, 228, 0.92);
+  text-shadow: 0 4px 28px rgba(5, 6, 16, 0.85);
+}
+
+.fn-hud-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.fn-spark-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  border-radius: var(--radius-pill);
+  background: rgba(11, 16, 32, 0.62);
+  border: 1px solid rgba(232, 199, 123, 0.26);
+  font-size: 0.78rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold-bright);
+}
+
+/* Stage 03: Typewriter Personal Message */
+.fn-typewriter-box {
+  min-height: clamp(130px, 24vh, 210px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.fn-typewriter-text {
+  font-family: var(--font-serif);
+  font-size: clamp(1.6rem, 4.4vw, 2.85rem);
+  font-weight: 400;
+  line-height: 1.32;
+  color: #fff;
+  text-shadow: 0 8px 34px rgba(0, 0, 0, 0.55);
+  max-width: 24ch;
+}
+
+.fn-caret {
+  display: inline-block;
+  width: 2.5px;
+  height: 0.95em;
+  margin-left: 0.12em;
+  vertical-align: -0.1em;
+  background: var(--gold-champagne);
+  box-shadow: 0 0 12px var(--gold-champagne);
+  animation: caretBlink 0.9s steps(1) infinite;
+}
+
+.fn-caret.is-idle {
+  opacity: 0.55;
+}
+
+@keyframes caretBlink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.fn-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+}
+
+.fn-compact-btn {
+  min-height: 44px;
+  padding: 0.55rem 1.35rem;
+}
+
+/* Stage 04: Photo Memory Experience */
+.fn-memories-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 4.8vw, 3rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.fn-photo-stage {
+  position: relative;
+  width: min(92vw, 560px);
+  height: clamp(230px, 40vh, 330px);
+  margin-top: 0.6rem;
+}
+
+.fn-photo-frame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(160px, 44vw, 224px);
+  padding: 0.6rem 0.6rem 0.8rem;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(22, 29, 52, 0.9) 0%, rgba(10, 14, 28, 0.96) 100%);
+  border: 1px solid rgba(232, 199, 123, 0.34);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65), 0 0 32px rgba(232, 199, 123, 0.14);
+  opacity: 0;
+  transform: translate(-50%, -32%) scale(0.84) rotate(0deg);
+  transition:
+    opacity 0.75s var(--ease-cinematic),
+    transform 0.95s var(--ease-cinematic);
+}
+
+.fn-photo-frame.is-visible.is-focused {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.06) rotate(0deg);
+}
+
+.fn-photo-frame.is-visible:not(.is-focused) {
+  opacity: 0.96;
+  transform:
+    translate(calc(-50% + var(--frame-x)), calc(-50% + var(--frame-y)))
+    scale(0.92)
+    rotate(var(--frame-angle));
+}
+
+.fn-photo-stage.is-collage .fn-photo-frame.is-visible {
+  opacity: 1;
+  transform:
+    translate(calc(-50% + var(--frame-x)), calc(-50% + var(--frame-y)))
+    scale(0.94)
+    rotate(var(--frame-angle));
+}
+
+.fn-photo-img-wrap {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #080b18;
+}
+
+.fn-photo-img-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.fn-photo-caption {
+  margin-top: 0.55rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-family: var(--font-serif);
+  font-size: 0.95rem;
+  font-style: italic;
+  color: var(--gold-bright);
+}
+
+/* Stage 05: Grand Finale */
+.fn-finale-year {
+  font-family: var(--font-display);
+  font-size: clamp(4.6rem, 19vw, 11.5rem);
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.88;
+  filter: drop-shadow(0 0 60px rgba(232, 199, 123, 0.42));
+}
+
+.fn-finale-headline {
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 3vw, 1.65rem);
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.fn-finale-sub {
+  font-family: var(--font-serif);
+  font-size: clamp(1.4rem, 3.6vw, 2.2rem);
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.fn-finale-sub em {
+  color: var(--gold-bright);
+  font-style: italic;
+}
+
+@media (max-width: 640px) {
+  .fn-hold-orb {
+    width: 106px;
+    height: 106px;
+  }
+
+  .fn-hold-core {
+    width: 68px;
+    height: 68px;
+  }
+
+  .fn-photo-stage {
+    height: 240px;
+  }
+}

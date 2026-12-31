@@ -1,0 +1,91 @@
+/* Mobile-first responsive refinements */
+
+@media (max-width: 640px) {
+  .brand-mark span.brand-label-long {
+    display: none;
+  }
+
+  .btn-ghost-icon span.chrome-label {
+    display: none;
+  }
+
+  .hero-section {
+    padding-top: max(5.25rem, calc(var(--safe-top) + 4rem));
+    padding-bottom: 4.5rem;
+  }
+
+  .hero-cta-row {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .hero-cta-row .btn-primary,
+  .hero-cta-row .btn-secondary {
+    width: 100%;
+    max-width: 310px;
+  }
+
+  .countdown-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .wish-actions {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .wish-actions .btn-primary,
+  .wish-actions .btn-secondary {
+    width: 100%;
+    max-width: 310px;
+  }
+
+  .share-buttons-row {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .share-buttons-row .btn-primary,
+  .share-buttons-row .btn-secondary {
+    width: 100%;
+    max-width: 310px;
+  }
+
+  .share-link-input-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .scroll-cue {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .hero-title-line {
+    font-size: 2.25rem;
+  }
+
+  .hero-title-year {
+    font-size: 4.1rem;
+  }
+
+  .countdown-value {
+    font-size: 1.85rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .story-stack {
+    gap: 2.8rem;
+  }
+
+  .story-line-card:nth-child(even) {
+    margin-left: clamp(2rem, 6vw, 4.5rem);
+  }
+
+  .story-line-card:nth-child(odd) {
+    margin-right: clamp(2rem, 6vw, 4.5rem);
+  }
+}

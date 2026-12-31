@@ -1,0 +1,115 @@
+import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
+import { FireworksEngine } from '../fireworks/FireworksEngine';
+import { generatePersonalizedWish } from '../data/wishes';
+
+const FireworksCanvas = forwardRef(function FireworksCanvas(
+  { visitorName = '', interactive = true, ambientIntervalMs = 0, reducedMotion = false, onFirstTap, onLaunchCount },
+  ref
+) {
+  const canvasRef = useRef(null);
+  const engineRef = useRef(null);
+  const nameRef = useRef(visitorName);
+  nameRef.current = visitorName;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return undefined;
+
+    const engine = new FireworksEngine(canvas, { reducedMotion, visitorName });
+    engineRef.current = engine;
+
+    const onExternalFirework = (e) => {
+      const { x, y, style } = e.detail || {};
+      if (typeof x === 'number' && typeof y === 'number') {
+        engine.launchTo(x, y, {
+          style,
+          playSound: true,
+          wishText: generatePersonalizedWish(nameRef.current),
+        });
+      }
+    };
+    window.addEventListener('hny-firework-at', onExternalFirework);
+
+    return () => {
+      window.removeEventListener('hny-firework-at', onExternalFirework);
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    engineRef.current?.setVisitorName(visitorName);
+  }, [visitorName]);
+
+  useEffect(() => {
+    engineRef.current?.setAmbientRate(ambientIntervalMs);
+  }, [ambientIntervalMs]);
+
+  useImperativeHandle(ref, () => ({
+    launchSalvo(count = 5, playSound = true) {
+      const engine = engineRef.current;
+      if (!engine || reducedMotion) return;
+      for (let i = 0; i < count; i++) {
+        window.setTimeout(() => {
+          const tx = window.innerWidth * (0.14 + Math.random() * 0.72);
+          const ty = window.innerHeight * (0.14 + Math.random() * 0.38);
+          engine.launchTo(tx, ty, {
+            scale: 0.92 + Math.random() * 0.35,
+            playSound: playSound && i < 3,
+            wishText: generatePersonalizedWish(nameRef.current),
+          });
+        }, i * 240);
+      }
+    },
+    launchAt(x, y, opts = {}) {
+      engineRef.current?.launchTo(x, y, {
+        ...opts,
+        wishText: generatePersonalizedWish(nameRef.current),
+      });
+    },
+  }));
+
+  const toCanvasCoords = (clientX, clientY) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return { x: clientX, y: clientY };
+    return { x: clientX - rect.left, y: clientY - rect.top };
+  };
+
+  const fireAt = (clientX, clientY, playSound = true, vibrate = true) => {
+    if (!interactive || !engineRef.current) return;
+    const { x, y } = toCanvasCoords(clientX, clientY);
+    engineRef.current.launchTo(x, y, {
+      playSound,
+      vibrate,
+      wishText: generatePersonalizedWish(nameRef.current),
+    });
+    onLaunchCount?.();
+    onFirstTap?.();
+  };
+
+  const handlePointerDown = (e) => {
+    if (e.pointerType === 'touch') return; // Handled by multi-touch listener
+    if (e.target.closest('button, a, input, [role="dialog"]')) return;
+    fireAt(e.clientX, e.clientY, true, false);
+  };
+
+  const handleTouchStart = (e) => {
+    if (e.target.closest('button, a, input, [role="dialog"]')) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      fireAt(t.clientX, t.clientY, i === 0, i === 0);
+    }
+  };
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className={`fn-fireworks-canvas ${interactive ? 'is-interactive' : ''}`}
+      onPointerDown={handlePointerDown}
+      onTouchStart={handleTouchStart}
+      aria-hidden="true"
+    />
+  );
+});
+
+export default FireworksCanvas;
