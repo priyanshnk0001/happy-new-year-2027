@@ -16,7 +16,7 @@ import {
   ChevronRight,
   Calendar,
   Clock,
-  Sparkles,
+  MessageSquare,
   Menu,
   X,
   AlertCircle,
@@ -427,8 +427,8 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
             className={`adm-nav-item ${activeTab === 'wishes' ? 'is-active' : ''}`}
             onClick={() => handleNav('wishes')}
           >
-            <Sparkles size={18} aria-hidden="true" />
-            <span>Floating Wishes</span>
+            <MessageSquare size={18} aria-hidden="true" />
+            <span>Your Wishes</span>
           </button>
         </nav>
 
@@ -545,7 +545,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
 
                 <div className="adm-kpi-card">
                   <span className="adm-kpi-icon" aria-hidden="true">
-                    <Sparkles size={18} />
+                    <Clock size={18} />
                   </span>
                   <span className="adm-kpi-label">Latest Visitor</span>
                   <strong className="adm-kpi-value adm-kpi-name">

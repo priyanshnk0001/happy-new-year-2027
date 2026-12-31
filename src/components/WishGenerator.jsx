@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { RefreshCw, Copy, Check, Sparkles } from 'lucide-react';
+import { RefreshCw, Copy, Check } from 'lucide-react';
 import { WISHES, pickRandomWish } from '../data/wishes';
 import { copyToClipboard } from '../utils/clipboardUtils';
 import { audioEngine } from '../utils/audioEngine';
@@ -58,7 +58,7 @@ export default function WishGenerator({ visitorName, reducedMotion }) {
   };
 
   const handleCopy = async () => {
-    const ok = await copyToClipboard(`${renderedText}\n\n— Happy New Year 2027 ✨`);
+    const ok = await copyToClipboard(`${renderedText}\n\n— Happy New Year 2027`);
     if (ok) {
       setCopied(true);
       audioEngine.playChime(1046.5, 0.12);
@@ -77,7 +77,6 @@ export default function WishGenerator({ visitorName, reducedMotion }) {
 
           <div ref={stageRef} className="wish-display-stage" aria-live="polite">
             <span className="wish-category-pill">
-              <Sparkles size={12} aria-hidden="true" />
               {currentWish.category}
             </span>
             <p className="wish-quote-text">&ldquo;{renderedText}&rdquo;</p>

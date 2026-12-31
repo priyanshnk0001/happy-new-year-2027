@@ -31,7 +31,7 @@ export function useShare() {
             text: payload.text,
             url: payload.url,
           });
-          showFeedback('Shared with warm wishes! ✨');
+          showFeedback('Shared with warm wishes!');
           return true;
         } catch (err) {
           if (err && err.name === 'AbortError') return false;

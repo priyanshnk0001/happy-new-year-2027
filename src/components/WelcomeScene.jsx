@@ -1,5 +1,3 @@
-import { Sparkles } from 'lucide-react';
-
 export default function WelcomeScene({ visitorName }) {
   return (
     <div className="fn-welcome-layout">
@@ -11,7 +9,7 @@ export default function WelcomeScene({ visitorName }) {
           </h1>
         </div>
 
-        <p className="fn-welcome-hero-name gold-text">{visitorName} ✨</p>
+        <p className="fn-welcome-hero-name gold-text">{visitorName}</p>
 
         <p className="fn-welcome-sub">Every little spark makes a celebration.</p>
         <p className="fn-welcome-greeting">
@@ -33,9 +31,7 @@ export default function WelcomeScene({ visitorName }) {
       {/* Dynamic personalized tap instruction */}
       <div className="fn-welcome-cue">
         <p className="fn-personal-tap-cta">
-          <Sparkles className="fn-cta-spark" size={14} aria-hidden="true" />
           <span>{visitorName} 😊, TAP THE SCREEN!</span>
-          <Sparkles className="fn-cta-spark" size={14} aria-hidden="true" />
         </p>
 
         <div className="fn-tap-indicator" aria-hidden="true">

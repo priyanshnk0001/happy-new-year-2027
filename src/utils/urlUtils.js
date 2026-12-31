@@ -62,7 +62,7 @@ export function buildShareMessage(name) {
   const url = buildShareUrl(name);
   return {
     title: 'Happy New Year 2027!',
-    text: `Someone has created a little New Year surprise for you! ✨\nOpen your personalized 2027 celebration:\n${url}`,
+    text: `Someone has created a little New Year surprise for you!\nOpen your personalized 2027 celebration:\n${url}`,
     url,
   };
 }

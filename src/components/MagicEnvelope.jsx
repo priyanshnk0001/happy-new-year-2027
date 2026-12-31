@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import { pickRandomEnvelopeWish } from '../data/wishes';
 import { audioEngine } from '../utils/audioEngine';
 
@@ -51,10 +50,6 @@ export default function MagicEnvelope({ onOpen }) {
       >
         {/* Escaping glowing stars */}
         <span className="env-stars" aria-hidden="true">
-          <Sparkles className="env-star s1" size={18} />
-          <Sparkles className="env-star s2" size={14} />
-          <Sparkles className="env-star s3" size={20} />
-          <Sparkles className="env-star s4" size={13} />
         </span>
 
         {/* Back body */}
@@ -74,7 +69,6 @@ export default function MagicEnvelope({ onOpen }) {
 
         {/* Luminous Golden Seal */}
         <span className="env-seal" aria-hidden="true">
-          <Sparkles size={18} />
         </span>
       </button>
 

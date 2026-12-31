@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import { audioEngine } from '../utils/audioEngine';
 import cosmicAtmo from '../assets/images/cosmic-atmosphere.jpg';
 import goldenSpark from '../assets/images/memory-golden-spark.jpg';
@@ -61,7 +60,6 @@ export default function PhotoMemoryScene({ memories = DEFAULT_MEMORIES }) {
                 <img src={item.src} alt={item.caption} decoding="async" />
               </div>
               <figcaption className="fn-photo-caption">
-                <Sparkles size={11} aria-hidden="true" />
                 <span>{item.caption}</span>
               </figcaption>
             </figure>

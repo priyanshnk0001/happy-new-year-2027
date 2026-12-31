@@ -1,5 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import IntroScreen from './components/IntroScreen';
 import FireworksExperience from './components/FireworksExperience';
 import SoundController from './components/SoundController';
@@ -117,24 +116,19 @@ export default function App() {
       <div className="cosmic-grain" aria-hidden="true" />
 
       <header className="floating-chrome" aria-label="Celebration controls">
-        <div className="brand-mark" aria-label="A New Beginning 2027">
-          <span className="brand-dot" aria-hidden="true" />
-          <span>2027</span>
-        </div>
+        <button
+          type="button"
+          className="wishes-trigger-pill"
+          onClick={() => {
+            setWishesAutoOpenModal(false);
+            setShowWishes(true);
+          }}
+          aria-label="Open Your Wishes"
+        >
+          <span>Your Wishes</span>
+        </button>
 
         <div className="chrome-actions">
-          <button
-            type="button"
-            className="wishes-trigger-pill"
-            onClick={() => {
-              setWishesAutoOpenModal(false);
-              setShowWishes(true);
-            }}
-            aria-label="Open Floating Wishes"
-          >
-            <Sparkles size={14} aria-hidden="true" />
-            <span>Wishes</span>
-          </button>
           <SoundController soundEnabled={soundEnabled} onToggle={handleToggleSound} />
         </div>
       </header>

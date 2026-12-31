@@ -9,4 +9,4 @@ export const EMOTIONAL_MESSAGE_PARAGRAPHS = [
 ];
 
 export const EMOTIONAL_SIGN_OFF = 'Happy New Year 2027, {{NAME}}! ❤️';
-export const EMOTIONAL_FINAL_LINE = 'Yaad rakhna, tumhari best story abhi likhi jaani baaki hai. ✨';
+export const EMOTIONAL_FINAL_LINE = 'Yaad rakhna, tumhari best story abhi likhi jaani baaki hai.';

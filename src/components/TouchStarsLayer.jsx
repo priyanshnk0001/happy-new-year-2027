@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Sparkles } from 'lucide-react';
 import { STAR_TAP_WISHES } from '../data/wishes';
 import { audioEngine } from '../utils/audioEngine';
 
@@ -53,7 +52,7 @@ export default function TouchStarsLayer({ onPulse, onFirework }) {
             disabled={used}
             aria-label={star.special ? 'Hidden golden star surprise' : 'Touch this star for a wish'}
           >
-            <Sparkles size={star.special ? 17 : 13} aria-hidden="true" />
+            <span className="touch-star-dot" aria-hidden="true" />
           </button>
         );
       })}

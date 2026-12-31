@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, ArrowLeft, Pencil, Sparkles } from 'lucide-react';
+import { X, ArrowLeft, Pencil } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { getAppEnvironment } from '../../utils/envUtils';
 import FloatingWishesModal from './FloatingWishesModal';
@@ -7,16 +7,6 @@ import '../../styles/floating-wishes.css';
 
 const BATCH_SIZE = 100;
 const TOAST_DURATION_MS = 1800;
-
-// Fallback display wishes shown ONLY when zero approved wishes exist yet.
-// As soon as 1+ approved wishes exist, ALL approved wishes are displayed with no cap.
-const FALLBACK_WISHES = [
-  { id: 'seed-1', message: 'May 2027 bring good health and success to my family.', name: 'Priya', is_anonymous: false, isSeed: true },
-  { id: 'seed-2', message: 'A new year, a new chapter, full of hope and positivity.', name: null, is_anonymous: true, isSeed: true },
-  { id: 'seed-3', message: 'Let 2027 be the year of peace, progress and happiness for all.', name: 'Naresh', is_anonymous: false, isSeed: true },
-  { id: 'seed-4', message: 'More travels, more learning and a better me in 2027.', name: 'Niraj', is_anonymous: false, isSeed: true },
-  { id: 'seed-5', message: 'May we all be kinder, healthier and more grateful in 2027.', name: 'Manya', is_anonymous: false, isSeed: true },
-];
 
 const DISTANT_LANTERNS = [
   { id: 'd1', left: '61%', top: '21%', scale: 0.72, delay: '0s' },
@@ -44,14 +34,6 @@ const STARS = [
   { x: 52, y: 66, s: 1.8, d: '1.0s' },
   { x: 32, y: 74, s: 1.4, d: '2.2s' },
   { x: 67, y: 71, s: 1.5, d: '0.8s' },
-];
-
-const SPARKLE_CROSSES = [
-  { left: '6%', top: '16%', size: 14 },
-  { left: '8%', top: '52%', size: 12 },
-  { left: '54%', top: '21%', size: 10 },
-  { left: '78%', top: '44%', size: 12 },
-  { left: '48%', top: '65%', size: 10 },
 ];
 
 function getWishFontSize(text = '') {
@@ -175,8 +157,11 @@ export default function FloatingWishesScene({
   reducedMotion = false,
 }) {
   const [approvedWishes, setApprovedWishes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState(false);
   const [selectedWish, setSelectedWish] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(Boolean(autoOpenModal));
+  const fetchIdRef = useRef(0);
 
   useEffect(() => {
     if (autoOpenModal) {
@@ -211,37 +196,64 @@ export default function FloatingWishesScene({
   // without any fixed 5-wish cap or silent Supabase response truncation.
   // Production: RLS permits status='approved' AND environment='production'.
   // Testing (localhost): anonymous callers receive []; signed-in admins see testing wishes.
-  const fetchAllApprovedWishes = useCallback(async () => {
-    if (!supabase) return;
-    try {
-      const collected = [];
-      let from = 0;
-
-      while (true) {
-        const to = from + BATCH_SIZE - 1;
-        const { data, error } = await supabase
-          .from('public_wishes')
-          .select('id, name, is_anonymous, message, status, environment, created_at')
-          .eq('status', 'approved')
-          .eq('environment', appEnv)
-          .order('created_at', { ascending: false })
-          .range(from, to);
-
-        if (error || !Array.isArray(data)) break;
-        collected.push(...data);
-        if (data.length < BATCH_SIZE) break;
-        from += BATCH_SIZE;
+  const fetchAllApprovedWishes = useCallback(
+    async (isInitial = false) => {
+      if (!supabase) {
+        setApprovedWishes([]);
+        setLoading(false);
+        setFetchError(true);
+        return;
+      }
+      const reqId = ++fetchIdRef.current;
+      if (isInitial) {
+        setLoading(true);
+        setFetchError(false);
       }
 
-      // Replace only with the full deduplicated set fetched from DB
-      setApprovedWishes(mergeWishesUnique([], collected));
-    } catch {
-      // Fail gracefully without discarding already-loaded wishes
-    }
-  }, [appEnv]);
+      try {
+        const collected = [];
+        let from = 0;
+
+        while (true) {
+          const to = from + BATCH_SIZE - 1;
+          const { data, error } = await supabase
+            .from('public_wishes')
+            .select('id, name, is_anonymous, message, status, environment, created_at')
+            .eq('status', 'approved')
+            .eq('environment', appEnv)
+            .order('created_at', { ascending: false })
+            .range(from, to);
+
+          if (reqId !== fetchIdRef.current) return;
+
+          if (error || !Array.isArray(data)) {
+            if (isInitial) setFetchError(true);
+            break;
+          }
+          collected.push(...data);
+          if (data.length < BATCH_SIZE) break;
+          from += BATCH_SIZE;
+        }
+
+        if (reqId !== fetchIdRef.current) return;
+        setApprovedWishes(mergeWishesUnique([], collected));
+        setFetchError(false);
+      } catch {
+        if (reqId === fetchIdRef.current && isInitial) {
+          setFetchError(true);
+        }
+      } finally {
+        if (reqId === fetchIdRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [appEnv]
+  );
 
   useEffect(() => {
-    fetchAllApprovedWishes();
+    setApprovedWishes([]);
+    fetchAllApprovedWishes(true);
 
     // Realtime subscription appends/updates/removes by unique wish ID
     let channel = null;
@@ -281,7 +293,7 @@ export default function FloatingWishesScene({
     }
 
     const interval = window.setInterval(() => {
-      if (!document.hidden) fetchAllApprovedWishes();
+      if (!document.hidden) fetchAllApprovedWishes(false);
     }, 30000);
 
     return () => {
@@ -303,13 +315,13 @@ export default function FloatingWishesScene({
     return () => window.removeEventListener('keydown', onKey);
   }, [isModalOpen, selectedWish, onClose]);
 
-  // Display ALL approved wishes (no 5-wish limit). Show seeds only when empty.
-  const displayLanterns = approvedWishes.length > 0 ? approvedWishes : FALLBACK_WISHES;
+  // Render ONLY verified approved wishes from Supabase — zero hardcoded fallbacks.
+  const displayLanterns = approvedWishes;
 
   return (
     <section
       className={`fw-scene ${reducedMotion ? 'is-reduced' : ''}`}
-      aria-label="Floating Wishes for 2027"
+      aria-label="Your Wishes for 2027"
     >
       {/* Continuous Fixed Sky Backdrop (Stars, Moon, Distant Lanterns, Mountains & Lake) */}
       <div className="fw-fixed-backdrop" aria-hidden="true">
@@ -324,18 +336,6 @@ export default function FloatingWishesScene({
                 width: `${star.s}px`,
                 height: `${star.s}px`,
                 animationDelay: star.d,
-              }}
-            />
-          ))}
-          {SPARKLE_CROSSES.map((sp, idx) => (
-            <span
-              key={idx}
-              className="fw-cross-sparkle"
-              style={{
-                left: sp.left,
-                top: sp.top,
-                width: `${sp.size}px`,
-                height: `${sp.size}px`,
               }}
             />
           ))}
@@ -414,24 +414,37 @@ export default function FloatingWishesScene({
       <div className="fw-scroll-layer">
         <header className="fw-header">
           <h1 className="fw-title">
-            <Sparkles className="fw-title-star" size={20} aria-hidden="true" />
-            <span>Floating Wishes</span>
-            <Sparkles className="fw-title-star" size={20} aria-hidden="true" />
+            <span>Your Wishes</span>
           </h1>
-          <p className="fw-subtitle">Let your wishes rise to the sky for 2027 ✨</p>
+          <p className="fw-subtitle">Let your wishes rise to the sky for 2027</p>
         </header>
 
-        <div className="fw-lantern-grid" role="list" aria-label={`${displayLanterns.length} floating wishes`}>
-          {displayLanterns.map((wish, idx) => (
-            <div key={wish.id || `wish-${idx}`} className="fw-lantern-cell" role="listitem">
-              <LanternCard
-                wish={wish}
-                index={idx}
-                onSelect={setSelectedWish}
-              />
-            </div>
-          ))}
-        </div>
+        {loading ? (
+          <div className="fw-sky-status" role="status" aria-live="polite">
+            <span className="fw-loading-dot" aria-hidden="true" />
+            <span>Loading wishes...</span>
+          </div>
+        ) : fetchError ? (
+          <div className="fw-sky-status" role="alert">
+            <span>Unable to load wishes right now.</span>
+          </div>
+        ) : displayLanterns.length === 0 ? (
+          <div className="fw-sky-status">
+            <span>No wishes yet. Be the first to send one into the 2027 sky</span>
+          </div>
+        ) : (
+          <div className="fw-lantern-grid" role="list" aria-label={`${displayLanterns.length} wishes`}>
+            {displayLanterns.map((wish, idx) => (
+              <div key={wish.id || `wish-${idx}`} className="fw-lantern-cell" role="listitem">
+                <LanternCard
+                  wish={wish}
+                  index={idx}
+                  onSelect={setSelectedWish}
+                />
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Bottom Gold Pill Button */}
@@ -442,8 +455,7 @@ export default function FloatingWishesScene({
           onClick={() => setIsModalOpen(true)}
         >
           <Pencil size={17} aria-hidden="true" />
-          <span>Add Your Floating Wish</span>
-          <Sparkles size={16} aria-hidden="true" />
+          <span>Add Your Wish</span>
         </button>
       </div>
 
@@ -466,7 +478,7 @@ export default function FloatingWishesScene({
               <X size={18} />
             </button>
             <div className="fw-focus-lantern-glow" aria-hidden="true" />
-            <span className="fw-focus-kicker">✨ 2027 Floating Wish</span>
+            <span className="fw-focus-kicker">2027 Wish</span>
             <p className="fw-focus-quote">“{selectedWish.message}”</p>
             <strong className="fw-focus-author">— {formatAuthor(selectedWish)}</strong>
           </div>
