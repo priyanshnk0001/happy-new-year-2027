@@ -1,16 +1,9 @@
-import { Sparkles, Hand } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 export default function WelcomeScene({ visitorName }) {
   return (
-    <>
-      {/* Subtle floating hand tap guidance in the empty upper sky on mobile portrait */}
-      <div className="fn-upper-tap-guide" aria-hidden="true">
-        <span className="fn-upper-tap-ripple" />
-        <Hand className="fn-upper-tap-hand" size={26} strokeWidth={1.6} />
-      </div>
-
-      <div className="fn-welcome-layout">
-        <div className="fn-welcome-top-group">
+    <div className="fn-welcome-layout">
+      <div className="fn-welcome-top-group">
         <div className="fn-heading-wrap">
           <span className="fn-heading-aura" aria-hidden="true" />
           <h1 className="fn-welcome-title fn-title-sweep">
@@ -55,9 +48,8 @@ export default function WelcomeScene({ visitorName }) {
               <path d="M18 11.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-2.5a6 6 0 0 1-4.8-2.4l-2.9-3.9a1.5 1.5 0 0 1 2.2-2l2 1.8V11" />
             </svg>
           </span>
-          </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }
