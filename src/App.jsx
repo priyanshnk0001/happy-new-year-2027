@@ -19,18 +19,42 @@ export default function App() {
   const [shakeSignal, setShakeSignal] = useState(0);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [showWishes, setShowWishes] = useState(
-    () => typeof window !== 'undefined' && window.location.hash === '#/wishes'
+    () => typeof window !== 'undefined' && window.location.hash.startsWith('#/wishes')
   );
   const [wishesAutoOpenModal, setWishesAutoOpenModal] = useState(false);
 
-  const handleOpenWishesFromMessage = useCallback(() => {
-    setWishesAutoOpenModal(true);
+  const openWishesRoute = useCallback((autoOpenModal = false) => {
+    setWishesAutoOpenModal(Boolean(autoOpenModal));
     setShowWishes(true);
+    if (typeof window !== 'undefined' && !window.location.hash.startsWith('#/wishes')) {
+      window.location.hash = '#/wishes';
+    }
   }, []);
+
+  const handleOpenWishesFromMessage = useCallback(() => {
+    openWishesRoute(true);
+  }, [openWishesRoute]);
 
   const handleCloseWishes = useCallback(() => {
     setShowWishes(false);
     setWishesAutoOpenModal(false);
+    if (typeof window !== 'undefined' && window.location.hash.startsWith('#/wishes')) {
+      const nextUrl = `${window.location.pathname}${window.location.search}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, []);
+
+  // Keep Your Wishes view synchronized with browser Back/Forward & direct hash URLs
+  useEffect(() => {
+    const syncFromHash = () => {
+      const isWishesHash = window.location.hash.startsWith('#/wishes');
+      setShowWishes(isWishesHash);
+      if (!isWishesHash) {
+        setWishesAutoOpenModal(false);
+      }
+    };
+    window.addEventListener('hashchange', syncFromHash);
+    return () => window.removeEventListener('hashchange', syncFromHash);
   }, []);
 
   useEffect(() => {
@@ -119,10 +143,7 @@ export default function App() {
         <button
           type="button"
           className="wishes-trigger-pill"
-          onClick={() => {
-            setWishesAutoOpenModal(false);
-            setShowWishes(true);
-          }}
+          onClick={() => openWishesRoute(false)}
           aria-label="Open Your Wishes"
         >
           <span>Your Wishes</span>

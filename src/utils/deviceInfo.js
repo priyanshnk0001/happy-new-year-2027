@@ -1,10 +1,22 @@
 // Non-invasive browser & device metadata collector.
-// Uses a random persistent UUID in localStorage (browser profile ID).
+// Uses a random persistent UUID stored in localStorage (with in-memory singleton
+// cache + SameSite=Lax cookie fallback for Safari/restricted storage environments).
+// Identifies a browser profile only — NOT guaranteed physical hardware.
 // Does NOT perform browser fingerprinting or request GPS/location permissions.
 
 const DEVICE_ID_STORAGE_KEY = 'hny2027_device_id';
+const DEVICE_ID_COOKIE_NAME = 'hny2027_device_id';
+const COOKIE_MAX_AGE_SECONDS = 365 * 24 * 60 * 60; // 1 year
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Module-level singleton cache guarantees repeated or concurrent calls within
+// the same page lifetime ALWAYS return the exact same Device ID.
+let cachedDeviceId = null;
+
+function isValidUuid(value) {
+  return typeof value === 'string' && UUID_REGEX.test(value.trim());
+}
 
 function generateUuidV4() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -21,21 +33,88 @@ function generateUuidV4() {
   return null;
 }
 
-export function getOrCreateDeviceId() {
+function readFromLocalStorage() {
   try {
-    const existing = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
-    if (existing && UUID_REGEX.test(existing)) {
-      return existing.toLowerCase();
-    }
-    const created = generateUuidV4();
-    if (created) {
-      window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, created);
-      return created;
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    return isValidUuid(raw) ? raw.trim().toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeToLocalStorage(id) {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return false;
+    window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, id);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readFromCookie() {
+  try {
+    if (typeof document === 'undefined' || typeof document.cookie !== 'string') return null;
+    const parts = document.cookie.split(';');
+    for (const part of parts) {
+      const [k, ...rest] = part.trim().split('=');
+      if (k === DEVICE_ID_COOKIE_NAME) {
+        const val = decodeURIComponent(rest.join('='));
+        return isValidUuid(val) ? val.trim().toLowerCase() : null;
+      }
     }
   } catch {
-    // localStorage may be blocked (private mode / strict settings)
+    // Ignore cookie read errors
   }
-  return generateUuidV4();
+  return null;
+}
+
+function writeToCookie(id) {
+  try {
+    if (typeof document === 'undefined') return false;
+    const secure = typeof window !== 'undefined' && window.location?.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `${DEVICE_ID_COOKIE_NAME}=${encodeURIComponent(id)}; max-age=${COOKIE_MAX_AGE_SECONDS}; path=/; SameSite=Lax${secure}`;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Returns the stable persistent Device ID for this browser profile.
+ * Never overwrites an existing valid ID and never generates multiple IDs
+ * during concurrent or repeated calls.
+ */
+export function getOrCreateDeviceId() {
+  if (isValidUuid(cachedDeviceId)) {
+    return cachedDeviceId;
+  }
+
+  const fromStorage = readFromLocalStorage();
+  if (fromStorage) {
+    cachedDeviceId = fromStorage;
+    // Mirror to cookie if absent so future Safari/storage clears keep continuity
+    if (!readFromCookie()) writeToCookie(fromStorage);
+    return cachedDeviceId;
+  }
+
+  const fromCookie = readFromCookie();
+  if (fromCookie) {
+    cachedDeviceId = fromCookie;
+    writeToLocalStorage(fromCookie);
+    return cachedDeviceId;
+  }
+
+  const created = generateUuidV4();
+  if (created) {
+    cachedDeviceId = created;
+    writeToLocalStorage(created);
+    writeToCookie(created);
+    return cachedDeviceId;
+  }
+
+  return null;
 }
 
 function isMacDesktopHost(rawPlatform = '', uaDataPlatform = '') {
@@ -64,14 +143,11 @@ function detectSimulatedMobileOnDesktop(ua = '', rawPlatform = '', maxTouchPoint
   const hasDesktopTouchProfile = maxTouchPoints <= 1;
 
   if (isMacDesktopHost(rawPlatform, uaDataPlatform)) {
-    // Contradiction: Android UA on a macOS desktop host (e.g. simulator extension)
     if (uaClaimsAndroid && hasDesktopTouchProfile) return 'macOS';
-    // Contradiction: iPhone/iPad UA on a non-touch macOS desktop host
     if (uaClaimsIos && hasDesktopTouchProfile) return 'macOS';
   }
 
   if (isWinDesktopHost(rawPlatform, uaDataPlatform)) {
-    // Contradiction: Android or iOS UA on a non-touch Windows desktop host
     if ((uaClaimsAndroid || uaClaimsIos) && hasDesktopTouchProfile) return 'Windows';
   }
 
@@ -81,13 +157,11 @@ function detectSimulatedMobileOnDesktop(ua = '', rawPlatform = '', maxTouchPoint
 export function detectDeviceType(ua = '', maxTouchPoints = 0, uaData = null, rawPlatform = '') {
   const lower = String(ua || '').toLowerCase();
 
-  // Multi-signal check: desktop host running mobile UA simulator/emulation
   const simulatedHost = detectSimulatedMobileOnDesktop(ua, rawPlatform, maxTouchPoints, uaData);
   if (simulatedHost) {
     return 'Desktop';
   }
 
-  // Real iPadOS 13+ reports Macintosh + multi-touch (without Android UA)
   if (
     /ipad|tablet|playbook|silk/.test(lower) ||
     (/macintosh/.test(lower) && maxTouchPoints > 1 && !/android/.test(lower))
@@ -103,7 +177,6 @@ export function detectDeviceType(ua = '', maxTouchPoints = 0, uaData = null, raw
     return 'Mobile';
   }
 
-  // Chromium Client Hints mobile boolean (when no desktop contradiction)
   if (typeof uaData?.mobile === 'boolean') {
     return uaData.mobile ? 'Mobile' : 'Desktop';
   }
@@ -124,13 +197,11 @@ export function detectOS(ua = '', platform = '', uaData = null, maxTouchPoints =
   const rawPlat = String(platform || '');
   const hintPlat = String(uaData?.platform || '');
 
-  // Multi-signal check: prefer real desktop host OS over spoofed simulator UA
   const simulatedHost = detectSimulatedMobileOnDesktop(ua, rawPlat, maxTouchPoints, uaData);
   if (simulatedHost) {
     return simulatedHost;
   }
 
-  // Prefer Chromium Client Hints platform when explicitly provided and consistent
   const hintLower = hintPlat.toLowerCase();
   if (hintLower === 'macos' && !/iphone|ipad|ipod/.test(lower)) return 'macOS';
   if (hintLower === 'windows') return 'Windows';
@@ -186,7 +257,7 @@ export function getBrowserTimezone() {
 export function collectDeviceMetadata() {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return {
-      device_id: null,
+      device_id: getOrCreateDeviceId(),
       device_type: 'Unknown',
       operating_system: 'Unknown',
       browser: 'Unknown',
@@ -197,7 +268,6 @@ export function collectDeviceMetadata() {
 
   const ua = navigator.userAgent || '';
   const uaData = navigator.userAgentData || null;
-  // Keep raw navigator.platform separate from uaData.platform for contradiction checks
   const rawPlatform = navigator.platform || '';
   const maxTouchPoints = navigator.maxTouchPoints || 0;
 
