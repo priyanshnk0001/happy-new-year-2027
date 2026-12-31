@@ -873,6 +873,16 @@
     gap: 0.55rem;
   }
 
+  /* Move the exact single existing golden circular hand indicator to upper sky */
+  .fn-welcome-layout .fn-tap-indicator {
+    position: absolute;
+    top: clamp(10dvh, 14dvh, 18dvh);
+    left: 50%;
+    transform: translateX(-50%);
+    pointer-events: none;
+    z-index: 4;
+  }
+
   .fn-orb-showcase {
     width: clamp(118px, 31vw, 152px);
     height: clamp(118px, 31vw, 152px);
