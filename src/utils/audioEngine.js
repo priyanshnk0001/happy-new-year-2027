@@ -21,6 +21,15 @@ class CosmicAudioEngine {
     this.stepIndex = 0;
     this.activePadOscs = [];
     this.userMuted = false;
+    this.onStateChange = null;
+  }
+
+  setStateListener(fn) {
+    this.onStateChange = typeof fn === 'function' ? fn : null;
+  }
+
+  notifyState() {
+    this.onStateChange?.(this.isActuallyRunning());
   }
 
   ensureContext() {
@@ -35,15 +44,64 @@ class CosmicAudioEngine {
       this.musicGain = this.ctx.createGain();
       this.musicGain.gain.value = 0.55;
       this.musicGain.connect(this.masterGain);
-    }
-    if (this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+
+      this.ctx.onstatechange = () => {
+        this.notifyState();
+      };
     }
     return this.ctx;
   }
 
+  fadeInMaster() {
+    const ctx = this.ctx;
+    if (!ctx || !this.masterGain) return;
+    this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
+    this.masterGain.gain.setValueAtTime(Math.max(this.masterGain.gain.value, 0.0001), ctx.currentTime);
+    this.masterGain.gain.linearRampToValueAtTime(0.42, ctx.currentTime + 1.4);
+  }
+
   isActuallyRunning() {
     return Boolean(this.enabled && this.ctx && this.ctx.state === 'running');
+  }
+
+  /**
+   * Synchronous unlock specifically for real HTTPS origins (GitHub Pages) & iOS Safari.
+   * Must be called directly inside a user gesture handler (click / touchend / pointerdown / keydown).
+   */
+  unlockFromGesture() {
+    if (this.userMuted) return false;
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    try {
+      // iOS Safari hardware-unlock: play a 1-sample silent buffer synchronously in the gesture
+      const buffer = ctx.createBuffer(1, 1, 22050);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+    } catch {
+      // Ignore if already unlocked
+    }
+
+    this.enabled = true;
+    this.startInstrumentalLoop();
+    this.fadeInMaster();
+
+    if (ctx.state === 'suspended') {
+      ctx.resume()
+        .then(() => {
+          this.fadeInMaster();
+          this.notifyState();
+        })
+        .catch(() => {
+          this.enabled = false;
+          this.notifyState();
+        });
+    } else {
+      this.notifyState();
+    }
+    return ctx.state === 'running';
   }
 
   /**
@@ -59,20 +117,22 @@ class CosmicAudioEngine {
       try {
         await ctx.resume();
       } catch {
+        this.enabled = false;
+        this.notifyState();
         return false;
       }
     }
 
     if (ctx.state !== 'running') {
       this.enabled = false;
+      this.notifyState();
       return false;
     }
 
     this.enabled = true;
     this.startInstrumentalLoop();
-    this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
-    this.masterGain.gain.setValueAtTime(Math.max(this.masterGain.gain.value, 0.0001), ctx.currentTime);
-    this.masterGain.gain.linearRampToValueAtTime(0.42, ctx.currentTime + 1.4);
+    this.fadeInMaster();
+    this.notifyState();
     return true;
   }
 
@@ -84,14 +144,26 @@ class CosmicAudioEngine {
     if (this.enabled) {
       const ctx = this.ensureContext();
       if (!ctx) return false;
-      this.startInstrumentalLoop();
-      this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
-      this.masterGain.gain.setValueAtTime(Math.max(this.masterGain.gain.value, 0.0001), ctx.currentTime);
-      this.masterGain.gain.linearRampToValueAtTime(0.42, ctx.currentTime + 1.4);
+      if (ctx.state === 'suspended') {
+        ctx.resume()
+          .then(() => {
+            this.startInstrumentalLoop();
+            this.fadeInMaster();
+            this.notifyState();
+          })
+          .catch(() => {
+            this.enabled = false;
+            this.notifyState();
+          });
+      } else {
+        this.startInstrumentalLoop();
+        this.fadeInMaster();
+      }
     } else if (this.ctx && this.masterGain) {
       this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
       this.masterGain.gain.linearRampToValueAtTime(0.0, this.ctx.currentTime + 0.55);
     }
+    this.notifyState();
     return this.enabled;
   }
 

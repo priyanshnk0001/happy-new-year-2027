@@ -20,40 +20,45 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const events = ['pointerdown', 'touchend', 'click', 'keydown'];
+
+    audioEngine.setStateListener((running) => {
+      if (active) setSoundEnabled(running);
+    });
 
     const cleanupUnlock = () => {
-      window.removeEventListener('pointerdown', handleFirstInteraction);
-      window.removeEventListener('keydown', handleFirstInteraction);
+      events.forEach((evt) => window.removeEventListener(evt, handleFirstInteraction, true));
     };
 
-    const handleFirstInteraction = async (e) => {
-      // Ignore if the user specifically clicked the sound toggle button
+    const handleFirstInteraction = (e) => {
       if (e?.target?.closest?.('button[aria-pressed]')) {
         cleanupUnlock();
         return;
       }
-      const running = await audioEngine.tryAutoplay();
-      if (!active) return;
-      if (running) {
+      // Synchronous unlock inside the genuine user gesture (works on iOS Safari & HTTPS github.io)
+      audioEngine.unlockFromGesture();
+      if (audioEngine.isActuallyRunning()) {
         setSoundEnabled(true);
         cleanupUnlock();
       }
     };
 
-    // Attempt autoplay immediately on load; only mark ON if AudioContext is genuinely running
+    // Attempt autoplay immediately on load; otherwise wait for the very first gesture
     audioEngine.tryAutoplay().then((running) => {
       if (!active) return;
       if (running) {
         setSoundEnabled(true);
       } else {
-        window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
-        window.addEventListener('keydown', handleFirstInteraction, { passive: true });
+        events.forEach((evt) =>
+          window.addEventListener(evt, handleFirstInteraction, { capture: true, passive: true })
+        );
       }
     });
 
     return () => {
       active = false;
       cleanupUnlock();
+      audioEngine.setStateListener(null);
       audioEngine.dispose();
     };
   }, []);
