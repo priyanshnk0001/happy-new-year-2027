@@ -1377,6 +1377,22 @@
   color: #ffb8b8;
 }
 
+.adm-wish-env-switch {
+  display: inline-grid;
+  grid-template-columns: auto auto;
+  gap: 0.25rem;
+  padding: 0.22rem;
+  border-radius: 10px;
+  background: rgba(5, 6, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.adm-wish-env-switch .adm-env-btn {
+  padding: 0.34rem 0.72rem;
+  flex-direction: row;
+  white-space: nowrap;
+}
+
 .adm-pill {
   display: inline-flex;
   align-items: center;

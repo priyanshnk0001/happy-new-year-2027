@@ -59,16 +59,18 @@ export default function FloatingWishesModal({ isOpen, defaultName = '', onClose 
     setError('');
 
     try {
-      const { error: insertErr } = await supabase.from('public_wishes').insert([
-        {
+      // Route submission through the submit-wish Edge Function, which validates
+      // allowed Origin server-side and assigns environment + pending status.
+      // Never send environment or status from the frontend.
+      const { data, error: fnErr } = await supabase.functions.invoke('submit-wish', {
+        body: {
           name: cleanName,
           is_anonymous: isAnonymous || !cleanName,
           message: cleanMessage,
-          status: 'pending',
         },
-      ]);
+      });
 
-      if (insertErr) {
+      if (fnErr || !data?.ok) {
         setError('Could not save your wish right now. Please try again.');
       } else {
         setSubmitted(true);

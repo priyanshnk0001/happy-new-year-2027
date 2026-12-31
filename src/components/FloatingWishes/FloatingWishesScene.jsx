@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { X, ArrowLeft, Pencil, Sparkles } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { getAppEnvironment } from '../../utils/envUtils';
 import FloatingWishesModal from './FloatingWishesModal';
 import '../../styles/floating-wishes.css';
 
@@ -153,13 +154,21 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
   const [selectedWish, setSelectedWish] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  const appEnv = useMemo(() => getAppEnvironment(), []);
+
+  // Query strictly scoped to current environment.
+  // - On Production: RLS allows reading status='approved' AND environment='production'.
+  // - On Testing (localhost): anonymous callers receive 0 rows (RLS blocks testing
+  //   wishes from public REST/Realtime); signed-in authorized admins can preview
+  //   approved testing wishes through their existing admin SELECT policy.
   const fetchApprovedWishes = useCallback(async () => {
     if (!supabase) return;
     try {
       const { data, error } = await supabase
         .from('public_wishes')
-        .select('id, name, is_anonymous, message, status, created_at')
+        .select('id, name, is_anonymous, message, status, environment, created_at')
         .eq('status', 'approved')
+        .eq('environment', appEnv)
         .order('created_at', { ascending: false })
         .limit(5);
 
@@ -169,19 +178,25 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
     } catch {
       // Fail gracefully; fallback display stays intact
     }
-  }, []);
+  }, [appEnv]);
 
   useEffect(() => {
     fetchApprovedWishes();
 
-    // Realtime subscription so newly approved wishes appear without refreshing
+    // Realtime subscription scoped to this environment so newly approved wishes
+    // appear live without refreshing and never leak across environments.
     let channel = null;
     if (supabase) {
       channel = supabase
-        .channel('public_wishes_approved_live')
+        .channel(`public_wishes_approved_${appEnv}`)
         .on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'public_wishes' },
+          {
+            event: '*',
+            schema: 'public',
+            table: 'public_wishes',
+            filter: `environment=eq.${appEnv}`,
+          },
           () => {
             fetchApprovedWishes();
           }
@@ -200,7 +215,7 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
         supabase.removeChannel(channel);
       }
     };
-  }, [fetchApprovedWishes]);
+  }, [fetchApprovedWishes, appEnv]);
 
   useEffect(() => {
     const onKey = (e) => {
