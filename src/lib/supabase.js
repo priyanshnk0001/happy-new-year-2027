@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { collectDeviceMetadata } from '../utils/deviceInfo';
+import { validateName } from '../utils/urlUtils';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -31,10 +32,11 @@ export const supabase = isSupabaseConfigured
  * Never blocks or throws into the New Year experience.
  */
 export async function saveVisitorName(name) {
-  const trimmed = typeof name === 'string' ? name.trim() : '';
-  if (!trimmed || !supabase) {
-    return { ok: false, skipped: true };
+  const validated = validateName(name);
+  if (!validated.ok || !supabase) {
+    return { ok: false, skipped: true, error: validated.ok ? undefined : validated.error };
   }
+  const trimmed = validated.name;
 
   const metadata = collectDeviceMetadata();
   const payload = {

@@ -56,7 +56,7 @@ export default function NameInput({ initialValue = '', onSubmit, disabled = fals
           }}
           autoComplete="given-name"
           enterKeyHint="go"
-          maxLength={60}
+          maxLength={40}
           readOnly={disabled}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'name-input-error' : 'name-input-hint'}

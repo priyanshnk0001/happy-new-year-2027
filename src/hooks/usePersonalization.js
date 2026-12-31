@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { getNameFromUrl, sanitizeName, updateBrowserUrlName } from '../utils/urlUtils';
+import { getNameFromUrl, updateBrowserUrlName, validateName } from '../utils/urlUtils';
 import { HERO_SUBLINES } from '../data/messages';
 import { saveVisitorName } from '../lib/supabase';
 
@@ -12,8 +12,9 @@ export function usePersonalization() {
 
   const submitName = useCallback((rawName) => {
     if (isSubmittingRef.current) return { ok: true, name: visitorName };
-    const clean = sanitizeName(rawName);
-    if (!clean) return { ok: false, error: 'Please enter a name to continue.' };
+    const validated = validateName(rawName);
+    if (!validated.ok) return { ok: false, error: validated.error };
+    const clean = validated.name;
 
     isSubmittingRef.current = true;
     setVisitorName(clean);

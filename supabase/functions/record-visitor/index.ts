@@ -9,6 +9,7 @@ const DEFAULT_ALLOWED_ORIGINS = [
 ];
 
 const MAX_BODY_BYTES = 4096;
+const MAX_NAME_LENGTH = 40;
 const GEO_TIMEOUT_MS = 2500;
 
 const ALLOWED_DEVICE_TYPES = new Set(['Mobile', 'Desktop', 'Tablet', 'Unknown']);
@@ -69,6 +70,68 @@ function cleanText(value: unknown, maxLen: number): string | null {
   const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
   if (!cleaned) return null;
   return cleaned.slice(0, maxLen);
+}
+
+// Strict name validation matching RLS policy (1..40 code points).
+// NEVER silently truncates names into a different value.
+function validateVisitorName(value: unknown): { ok: true; value: string } | { ok: false; error: string } {
+  if (typeof value !== 'string') {
+    return { ok: false, error: 'Name is required.' };
+  }
+  const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
+  const len = Array.from(cleaned).length;
+  if (len === 0) {
+    return { ok: false, error: 'Name is required.' };
+  }
+  if (len > MAX_NAME_LENGTH) {
+    return { ok: false, error: `Name must be ${MAX_NAME_LENGTH} characters or fewer.` };
+  }
+  return { ok: true, value: cleaned };
+}
+
+// Bounded streaming body reader — stops immediately once cumulative UTF-8 byte
+// count exceeds maxBytes, even if Content-Length is missing or misleading.
+async function readBodyWithLimit(
+  req: Request,
+  maxBytes: number,
+): Promise<{ ok: true; text: string } | { ok: false; status: 400 | 413; error: string }> {
+  if (!req.body) {
+    return { ok: false, status: 400, error: 'Request body is required.' };
+  }
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        return { ok: false, status: 413, error: 'Payload too large.' };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, status: 400, error: 'Invalid request body.' };
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return { ok: true, text: new TextDecoder('utf-8', { fatal: true }).decode(merged) };
+  } catch {
+    return { ok: false, status: 400, error: 'Invalid UTF-8 body.' };
+  }
 }
 
 // -----------------------------------------------------------------------------
@@ -154,24 +217,43 @@ function parseIpv6Hextets(raw: string): number[] | null {
 }
 
 function isPublicIpv6(h: number[]): boolean {
-  const allZeroPrefix6 = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0;
-  // ::/128 (unspecified) and ::1/128 (loopback)
-  if (allZeroPrefix6 && h[5] === 0 && h[6] === 0 && (h[7] === 0 || h[7] === 1)) return false;
-  // ::/96 (deprecated IPv4-compatible)
-  if (allZeroPrefix6 && h[5] === 0) return false;
-  // ::ffff:0:0/96 (IPv4-mapped) — validate embedded IPv4
-  if (allZeroPrefix6 && h[5] === 0xffff) {
+  const allZeroPrefix5 = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0;
+  const allZeroPrefix4 = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0;
+
+  // ::/128 (unspecified), ::1/128 (loopback), ::/96 (deprecated IPv4-compatible)
+  if (allZeroPrefix5 && h[5] === 0) return false;
+  // ::ffff:0:0/96 (IPv4-mapped) — unwrap and validate embedded IPv4
+  if (allZeroPrefix5 && h[5] === 0xffff) {
     const v4 = [(h[6] >> 8) & 0xff, h[6] & 0xff, (h[7] >> 8) & 0xff, h[7] & 0xff];
     return isPublicIpv4(v4);
   }
-  // fc00::/7 (Unique Local Address)
-  if ((h[0] & 0xfe00) === 0xfc00) return false;
-  // fe80::/10 (Link-Local)
-  if ((h[0] & 0xffc0) === 0xfe80) return false;
-  // ff00::/8 (Multicast)
-  if ((h[0] & 0xff00) === 0xff00) return false;
-  // 2001:db8::/32 (Documentation)
+  // ::ffff:0:0:0/96 (IPv4-translated, RFC 2765)
+  if (allZeroPrefix4 && h[4] === 0xffff && h[5] === 0) return false;
+  // 64:ff9b::/96 (IPv4/IPv6 translation, RFC 6052) and 64:ff9b:1::/48 (local-use, RFC 8215)
+  if (h[0] === 0x0064 && h[1] === 0xff9b) return false;
+  // 100::/64 (Discard-Only, RFC 6666)
+  if (h[0] === 0x0100 && h[1] === 0 && h[2] === 0 && h[3] === 0) return false;
+  // 2001::/23 (IETF protocol assignments: Teredo, benchmarking, ORCHIDv2, etc.)
+  if (h[0] === 0x2001 && (h[1] & 0xfe00) === 0x0000) return false;
+  // 2001:db8::/32 (Documentation, RFC 3849)
   if (h[0] === 0x2001 && h[1] === 0x0db8) return false;
+  // 2002::/16 (6to4 deprecated, RFC 7526)
+  if (h[0] === 0x2002) return false;
+  // 3fff::/20 (Documentation, RFC 9637)
+  if (h[0] === 0x3fff && (h[1] & 0xf000) === 0x0000) return false;
+  // 5f00::/16 (Segment Routing SIDs, RFC 9602)
+  if (h[0] === 0x5f00) return false;
+  // fc00::/7 (Unique Local Address, RFC 4193)
+  if ((h[0] & 0xfe00) === 0xfc00) return false;
+  // fe80::/10 (Link-Local, RFC 4291)
+  if ((h[0] & 0xffc0) === 0xfe80) return false;
+  // fec0::/10 (Site-Local deprecated)
+  if ((h[0] & 0xffc0) === 0xfec0) return false;
+  // ff00::/8 (Multicast, RFC 4291)
+  if ((h[0] & 0xff00) === 0xff00) return false;
+
+  // Conservative IANA check: only 2000::/3 is currently allocated for Global Unicast
+  if ((h[0] & 0xe000) !== 0x2000) return false;
 
   return true;
 }
@@ -274,25 +356,23 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: false, error: 'Method not allowed.' }, 405, corsHeaders);
   }
 
-  const contentLength = Number(req.headers.get('content-length') ?? '0');
-  if (contentLength > MAX_BODY_BYTES) {
-    return jsonResponse({ ok: false, error: 'Payload too large.' }, 413, corsHeaders);
+  // Fast pre-check when Content-Length is provided and valid; actual byte limit
+  // is ALWAYS enforced by the streaming reader below.
+  const contentLengthHeader = req.headers.get('content-length');
+  if (contentLengthHeader !== null && /^\d+$/.test(contentLengthHeader.trim())) {
+    if (Number(contentLengthHeader.trim()) > MAX_BODY_BYTES) {
+      return jsonResponse({ ok: false, error: 'Payload too large.' }, 413, corsHeaders);
+    }
   }
 
-  let rawText = '';
-  try {
-    rawText = await req.text();
-  } catch {
-    return jsonResponse({ ok: false, error: 'Invalid request body.' }, 400, corsHeaders);
-  }
-
-  if (rawText.length > MAX_BODY_BYTES) {
-    return jsonResponse({ ok: false, error: 'Payload too large.' }, 413, corsHeaders);
+  const bodyResult = await readBodyWithLimit(req, MAX_BODY_BYTES);
+  if (!bodyResult.ok) {
+    return jsonResponse({ ok: false, error: bodyResult.error }, bodyResult.status, corsHeaders);
   }
 
   let payload: Record<string, unknown>;
   try {
-    const parsed = JSON.parse(rawText);
+    const parsed = JSON.parse(bodyResult.text);
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return jsonResponse({ ok: false, error: 'Invalid JSON payload.' }, 400, corsHeaders);
     }
@@ -303,10 +383,11 @@ Deno.serve(async (req: Request) => {
 
   // Strictly allowlist client-provided fields. All location/IP fields are ignored.
   // Note: public apikey header is NOT treated as authentication.
-  const name = cleanText(payload.name, 80);
-  if (!name) {
-    return jsonResponse({ ok: false, error: 'Name is required.' }, 400, corsHeaders);
+  const nameResult = validateVisitorName(payload.name);
+  if (!nameResult.ok) {
+    return jsonResponse({ ok: false, error: nameResult.error }, 400, corsHeaders);
   }
+  const name = nameResult.value;
 
   const rawDeviceId = cleanText(payload.device_id, 64);
   const device_id = rawDeviceId && UUID_REGEX.test(rawDeviceId) ? rawDeviceId.toLowerCase() : null;

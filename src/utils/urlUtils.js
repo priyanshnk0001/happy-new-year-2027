@@ -1,20 +1,38 @@
 // Safe URL & Unicode name utilities
 
-const MAX_NAME_LENGTH = 60;
+export const MAX_NAME_LENGTH = 40;
 
 /**
  * Normalizes a visitor name while preserving Unicode scripts (Hindi, Arabic, CJK, accented Latin, etc.).
  * React automatically escapes rendered text, so we never inject raw HTML.
  */
-export function sanitizeName(raw) {
+export function normalizeNameRaw(raw) {
   if (typeof raw !== 'string') return '';
-  // Strip control characters and collapse excessive whitespace
-  const cleaned = raw
+  return raw
     .replace(/[\u0000-\u001F\u007F]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * Strictly validates visitor name length (1..40 code points) without silent truncation.
+ */
+export function validateName(raw) {
+  const cleaned = normalizeNameRaw(raw);
+  const len = Array.from(cleaned).length;
+  if (len === 0) {
+    return { ok: false, error: 'Please enter a name to continue.' };
+  }
+  if (len > MAX_NAME_LENGTH) {
+    return { ok: false, error: `Please enter a name of ${MAX_NAME_LENGTH} characters or fewer.` };
+  }
+  return { ok: true, name: cleaned };
+}
+
+export function sanitizeName(raw) {
+  const cleaned = normalizeNameRaw(raw);
   if (!cleaned) return '';
-  // Limit length safely by code points so multi-byte emoji/scripts aren't split mid-surrogate
+  // Safe URL query-param guard only; interactive form submission uses validateName().
   return Array.from(cleaned).slice(0, MAX_NAME_LENGTH).join('').trim();
 }
 
