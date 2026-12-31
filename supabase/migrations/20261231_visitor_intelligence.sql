@@ -180,6 +180,11 @@ BEGIN
     AND p.proname = 'hny2027_enforce_visitor_location_integrity'
     AND p.pronargs = 0;
 
+  IF v_target_fn_oid IS NULL THEN
+    RAISE EXCEPTION
+      'Migration halted: expected function public.hny2027_enforce_visitor_location_integrity() could not be resolved in pg_proc.';
+  END IF;
+
   SELECT t.tgfoid INTO v_trigger_fn_oid
   FROM pg_trigger t
   WHERE t.tgrelid = v_target_table
@@ -191,7 +196,7 @@ BEGIN
       BEFORE INSERT ON public.new_year_visitors
       FOR EACH ROW
       EXECUTE FUNCTION public.hny2027_enforce_visitor_location_integrity();
-  ELSIF v_trigger_fn_oid <> v_target_fn_oid THEN
+  ELSIF v_trigger_fn_oid IS DISTINCT FROM v_target_fn_oid THEN
     RAISE EXCEPTION
       'Migration halted: trigger trg_hny2027_enforce_visitor_location_integrity on public.new_year_visitors references an unexpected function (OID % instead of %).',
       v_trigger_fn_oid,

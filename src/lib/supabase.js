@@ -23,6 +23,50 @@ export const supabase = isSupabaseConfigured
     })
   : null;
 
+const SUBMISSION_ID_UNIQUE_INDEX = 'idx_hny2027_visitors_submission_id_unique';
+
+function createSubmissionUuid() {
+  return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID().toLowerCase()
+    : null;
+}
+
+/**
+ * Checks whether a Postgres error is specifically a unique violation on the
+ * `submission_id` partial unique index (never treats unrelated 23505 errors
+ * as deduplicated success).
+ */
+export function isSubmissionIdConflict(error, submissionId) {
+  if (!error || error.code !== '23505' || !submissionId) return false;
+  const text = `${error.message ?? ''} ${error.details ?? ''} ${error.constraint ?? ''}`;
+  return text.includes(SUBMISSION_ID_UNIQUE_INDEX) || /\bsubmission_id\b/.test(text);
+}
+
+// Tracks the latest unconfirmed logical submission so retries after a network
+// timeout or lost response reuse the exact same submission_id. Cleared once
+// the database outcome is confirmed (or replaced when a new name is submitted).
+let pendingSubmission = null;
+
+function resolveSubmissionId(nameKey, deviceId) {
+  if (
+    pendingSubmission &&
+    pendingSubmission.nameKey === nameKey &&
+    pendingSubmission.deviceId === deviceId &&
+    pendingSubmission.submissionId
+  ) {
+    return pendingSubmission.submissionId;
+  }
+  const submissionId = createSubmissionUuid();
+  pendingSubmission = { nameKey, deviceId, submissionId };
+  return submissionId;
+}
+
+function clearPendingSubmission(submissionId) {
+  if (pendingSubmission && pendingSubmission.submissionId === submissionId) {
+    pendingSubmission = null;
+  }
+}
+
 /**
  * Records the visitor name + non-invasive browser metadata via the
  * `record-visitor` Edge Function (which resolves approximate IP location
@@ -37,15 +81,10 @@ export async function saveVisitorName(name) {
     return { ok: false, skipped: true, error: validated.ok ? undefined : validated.error };
   }
   const trimmed = validated.name;
+  const nameKey = trimmed.toLowerCase();
 
   const metadata = collectDeviceMetadata();
-  // One unique idempotency UUID per submission attempt — shared between the Edge
-  // Function call and the fallback INSERT so lost responses/retries never create
-  // duplicate rows, while separate submissions from the same device still work.
-  const submissionId =
-    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-      ? crypto.randomUUID().toLowerCase()
-      : null;
+  const submissionId = resolveSubmissionId(nameKey, metadata.device_id);
 
   const payload = {
     name: trimmed,
@@ -64,7 +103,8 @@ export async function saveVisitorName(name) {
     });
 
     if (!fnError && data?.ok) {
-      return { ok: true, via: 'edge' };
+      clearPendingSubmission(submissionId);
+      return { ok: true, via: 'edge', deduplicated: Boolean(data.deduplicated) };
     }
     if (fnError) {
       console.warn('[Supabase] Edge Function unavailable, using fallback insert.');
@@ -81,13 +121,14 @@ export async function saveVisitorName(name) {
       .insert([payload]);
 
     if (error) {
-      // Idempotent duplicate submission_id means Edge Function already saved it.
-      if (error.code === '23505' && submissionId) {
+      if (isSubmissionIdConflict(error, submissionId)) {
+        clearPendingSubmission(submissionId);
         return { ok: true, via: 'fallback', deduplicated: true };
       }
       console.error('[Supabase] Fallback visitor insert failed:', error.message);
       return { ok: false, error };
     }
+    clearPendingSubmission(submissionId);
     return { ok: true, via: 'fallback' };
   } catch (err) {
     console.error('[Supabase] Unexpected error while saving visitor name:', err);

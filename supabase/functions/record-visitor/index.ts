@@ -451,8 +451,16 @@ Deno.serve(async (req: Request) => {
   ]);
 
   if (error) {
-    // Idempotent duplicate submission_id (Postgres unique_violation 23505)
-    if (error.code === '23505' && submission_id) {
+    // Only treat PostgreSQL 23505 as idempotent success when it specifically
+    // conflicts with the submission_id unique index.
+    const errText = `${error.message ?? ''} ${error.details ?? ''} ${(error as { constraint?: string }).constraint ?? ''}`;
+    const isSubmissionConflict =
+      error.code === '23505' &&
+      Boolean(submission_id) &&
+      (errText.includes('idx_hny2027_visitors_submission_id_unique') ||
+        /\bsubmission_id\b/.test(errText));
+
+    if (isSubmissionConflict) {
       return jsonResponse({ ok: true, deduplicated: true }, 200, corsHeaders);
     }
     console.error('[record-visitor] Database insert failed.');
