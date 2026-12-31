@@ -291,18 +291,23 @@
   justify-content: center;
 }
 
-/* Subtle organic stagger so lanterns look gently suspended in the sky */
+/* Subtle organic stagger & depth sizing so lanterns look naturally suspended */
 .fw-stagger-0 { margin-top: 0; }
-.fw-stagger-1 { margin-top: clamp(0.4rem, 2.4vw, 1.5rem); }
-.fw-stagger-2 { margin-top: 0.25rem; }
-.fw-stagger-3 { margin-top: clamp(0.6rem, 3vw, 1.9rem); }
+.fw-stagger-1 { margin-top: clamp(0.8rem, 4.5vw, 1.85rem); }
+.fw-stagger-2 { margin-top: clamp(0.2rem, 1.4vw, 0.55rem); }
+.fw-stagger-3 { margin-top: clamp(1rem, 5.2vw, 2.2rem); }
+
+.fw-lantern-cell:nth-child(4n + 1) .fw-lantern { max-width: 214px; }
+.fw-lantern-cell:nth-child(4n + 2) .fw-lantern { max-width: 196px; }
+.fw-lantern-cell:nth-child(4n + 3) .fw-lantern { max-width: 188px; }
+.fw-lantern-cell:nth-child(4n) .fw-lantern { max-width: 208px; }
 
 .fw-lantern {
   position: relative;
   display: grid;
   place-items: center;
   width: 100%;
-  max-width: 224px;
+  max-width: 214px;
   padding: 0;
   background: transparent;
   border: none;
@@ -319,14 +324,16 @@
 
 .fw-lantern-glow {
   position: absolute;
-  inset: -12% -14% -16%;
+  inset: -28% -28% -30%;
   border-radius: 50%;
   background: radial-gradient(
-    ellipse at 50% 72%,
-    rgba(255, 196, 86, 0.42) 0%,
-    rgba(255, 152, 48, 0.14) 44%,
-    transparent 74%
+    ellipse at 50% 66%,
+    rgba(255, 198, 92, 0.34) 0%,
+    rgba(255, 156, 52, 0.13) 38%,
+    rgba(255, 130, 40, 0.04) 68%,
+    rgba(255, 120, 30, 0) 100%
   );
+  filter: blur(8px);
   pointer-events: none;
 }
 
@@ -420,7 +427,11 @@
   50% { transform: translate3d(-4px, -10px, 0) rotate(1.5deg); }
 }
 
-/* Breakpoints: Desktop 4 cols, Tablet 2-3 cols, Mobile 2 or 1 cols */
+/* Breakpoints:
+   - Desktop (>= 1080px): 4 columns
+   - Tablet (781px - 1079px): 3 columns
+   - Mobile (350px - 780px): staggered 2 columns with varied lantern sizes
+   - Ultra-narrow (< 350px, e.g. 320px): compact single column */
 @media (min-width: 1080px) {
   .fw-lantern-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -430,25 +441,24 @@
 @media (max-width: 780px) {
   .fw-lantern-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1.15rem 0.9rem;
+    gap: 1.05rem 0.65rem;
+    padding: 1.25rem 0.7rem 2.2rem;
   }
-  .fw-lantern {
-    max-width: 196px;
+  .fw-lantern-cell:nth-child(4n + 1) .fw-lantern { max-width: 172px; }
+  .fw-lantern-cell:nth-child(4n + 2) .fw-lantern { max-width: 152px; }
+  .fw-lantern-cell:nth-child(4n + 3) .fw-lantern { max-width: 146px; }
+  .fw-lantern-cell:nth-child(4n) .fw-lantern { max-width: 166px; }
+  .fw-lantern-content {
+    top: 20%;
+    left: 13%;
+    right: 13%;
+    bottom: 21%;
   }
-}
-
-@media (max-width: 410px) {
-  .fw-lantern-grid {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
+  .fw-lantern-quote {
+    line-height: 1.16;
   }
-  .fw-lantern {
-    max-width: 220px;
-  }
-  .fw-stagger-1,
-  .fw-stagger-2,
-  .fw-stagger-3 {
-    margin-top: 0;
+  .fw-scroll-layer {
+    padding-bottom: max(8.5rem, calc(env(safe-area-inset-bottom) + 7.2rem));
   }
   .fw-toast {
     left: max(0.75rem, env(safe-area-inset-left));
@@ -456,6 +466,33 @@
     max-width: none;
     text-align: center;
     font-size: 0.8rem;
+  }
+}
+
+/* Gentle alternating left/right stagger for 2-column mobile phones */
+@media (min-width: 350px) and (max-width: 780px) {
+  .fw-lantern-cell:nth-child(even) {
+    margin-top: 1.65rem;
+  }
+  .fw-lantern-cell:nth-child(odd) {
+    margin-top: 0;
+  }
+}
+
+/* Very narrow phones (< 350px, e.g. 320px) fall back to compact single column */
+@media (max-width: 349px) {
+  .fw-lantern-grid {
+    grid-template-columns: 1fr;
+    gap: 1.15rem;
+    padding: 1.15rem 1rem 2rem;
+  }
+  .fw-lantern-cell .fw-lantern {
+    max-width: 210px !important;
+  }
+  .fw-stagger-1,
+  .fw-stagger-2,
+  .fw-stagger-3 {
+    margin-top: 0;
   }
 }
 
