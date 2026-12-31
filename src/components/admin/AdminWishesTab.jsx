@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   XCircle,
@@ -11,76 +11,92 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
-import { formatISTDate, formatISTTime } from '../../utils/adminUtils';
+import { formatISTDate, formatISTTime, getISTDateKey } from '../../utils/adminUtils';
 
 const PAGE_SIZE = 12;
 
-export default function AdminWishesTab() {
+function escapeCsvCell(value) {
+  let str = value == null ? '' : String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  return `"${str.replaceAll('"', '""')}"`;
+}
+
+export default function AdminWishesTab({ activeEnv, refreshSignal = 0, onRegisterExport }) {
   const [wishes, setWishes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [activeEnv, setActiveEnv] = useState('production'); // 'production' | 'testing'
   const [statusFilter, setStatusFilter] = useState('pending'); // 'all' | 'pending' | 'approved' | 'rejected'
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const fetchIdRef = useRef(0);
 
-  const fetchWishes = useCallback(async (manual = false) => {
-    if (!supabase) return;
-    if (manual) setRefreshing(true);
-    try {
-      const { data, error: fetchErr } = await supabase
-        .from('public_wishes')
-        .select('id, name, is_anonymous, message, status, environment, created_at, reviewed_at')
-        .order('created_at', { ascending: false });
+  // Strictly fetch wishes ONLY for the global activeEnv selected in the left sidebar.
+  const fetchWishes = useCallback(
+    async (manual = false) => {
+      if (!supabase) return;
+      const reqId = ++fetchIdRef.current;
+      if (manual) setRefreshing(true);
+      try {
+        const { data, error: fetchErr } = await supabase
+          .from('public_wishes')
+          .select('id, name, is_anonymous, message, status, environment, moderation_reason, auto_moderated, created_at, reviewed_at')
+          .eq('environment', activeEnv)
+          .order('created_at', { ascending: false });
 
-      if (fetchErr) {
-        setError(fetchErr.message || 'Unable to load floating wishes.');
-      } else {
-        setWishes(Array.isArray(data) ? data : []);
-        setError('');
+        // Ignore stale responses if environment changed mid-request
+        if (reqId !== fetchIdRef.current) return;
+
+        if (fetchErr) {
+          setError(fetchErr.message || 'Unable to load floating wishes.');
+        } else {
+          setWishes(Array.isArray(data) ? data : []);
+          setError('');
+        }
+      } catch {
+        if (reqId !== fetchIdRef.current) return;
+        setError('Network error while loading floating wishes.');
+      } finally {
+        if (reqId === fetchIdRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
       }
-    } catch {
-      setError('Network error while loading floating wishes.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchWishes(false);
-  }, [fetchWishes]);
-
-  const envCounts = useMemo(() => {
-    let production = 0;
-    let testing = 0;
-    for (const w of wishes) {
-      if ((w.environment || 'production') === 'testing') testing += 1;
-      else production += 1;
-    }
-    return { production, testing };
-  }, [wishes]);
-
-  const envWishes = useMemo(
-    () => wishes.filter((w) => (w.environment || 'production') === activeEnv),
-    [wishes, activeEnv]
+    },
+    [activeEnv]
   );
 
+  // Immediately clear stale wishes and show loading state when global environment changes
+  useEffect(() => {
+    setWishes([]);
+    setLoading(true);
+    setError('');
+    setPage(1);
+    fetchWishes(false);
+  }, [activeEnv, fetchWishes]);
+
+  useEffect(() => {
+    if (refreshSignal > 0) {
+      fetchWishes(true);
+    }
+  }, [refreshSignal, fetchWishes]);
+
   const counts = useMemo(() => {
-    const out = { all: envWishes.length, pending: 0, approved: 0, rejected: 0 };
-    for (const w of envWishes) {
+    const out = { all: wishes.length, pending: 0, approved: 0, rejected: 0 };
+    for (const w of wishes) {
       if (w.status === 'pending') out.pending += 1;
       else if (w.status === 'approved') out.approved += 1;
       else if (w.status === 'rejected') out.rejected += 1;
     }
     return out;
-  }, [envWishes]);
+  }, [wishes]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return envWishes.filter((w) => {
+    return wishes.filter((w) => {
       if (statusFilter !== 'all' && w.status !== statusFilter) return false;
       if (q) {
         const author = w.is_anonymous || !w.name ? 'anonymous' : w.name.toLowerCase();
@@ -89,7 +105,7 @@ export default function AdminWishesTab() {
       }
       return true;
     });
-  }, [envWishes, statusFilter, searchQuery]);
+  }, [wishes, statusFilter, searchQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -100,7 +116,36 @@ export default function AdminWishesTab() {
 
   useEffect(() => {
     setPage(1);
-  }, [activeEnv, statusFilter, searchQuery]);
+  }, [statusFilter, searchQuery]);
+
+  // Register environment-scoped CSV export with the parent top-bar Export button
+  useEffect(() => {
+    if (!onRegisterExport) return undefined;
+    const exportFn = () => {
+      const header = ['ID', 'Environment', 'Author', 'Status', 'Message', 'Submitted Date (IST)', 'Submitted Time (IST)'];
+      const rows = filtered.map((w) => [
+        escapeCsvCell(w.id),
+        escapeCsvCell(w.environment || activeEnv),
+        escapeCsvCell(w.is_anonymous || !w.name ? 'Anonymous' : w.name),
+        escapeCsvCell(w.status),
+        escapeCsvCell(w.message),
+        escapeCsvCell(formatISTDate(w.created_at)),
+        escapeCsvCell(formatISTTime(w.created_at)),
+      ]);
+      const csv = [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
+      const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `floating-wishes-${activeEnv}-${getISTDateKey(new Date()) || 'export'}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    };
+    onRegisterExport(() => exportFn);
+    return () => onRegisterExport(null);
+  }, [filtered, activeEnv, onRegisterExport]);
 
   const updateStatus = async (id, nextStatus) => {
     if (!supabase || busyId) return;
@@ -118,9 +163,7 @@ export default function AdminWishesTab() {
       } else {
         setWishes((prev) =>
           prev.map((w) =>
-            w.id === id && (w.environment || 'production') === activeEnv
-              ? { ...w, status: nextStatus, reviewed_at: reviewedAt }
-              : w
+            w.id === id ? { ...w, status: nextStatus, reviewed_at: reviewedAt } : w
           )
         );
       }
@@ -145,9 +188,7 @@ export default function AdminWishesTab() {
       if (delErr) {
         setError(delErr.message || 'Failed to delete wish.');
       } else {
-        setWishes((prev) =>
-          prev.filter((w) => !(w.id === id && (w.environment || 'production') === activeEnv))
-        );
+        setWishes((prev) => prev.filter((w) => w.id !== id));
       }
     } catch {
       setError('Network error while deleting wish.');
@@ -179,23 +220,6 @@ export default function AdminWishesTab() {
         </div>
 
         <div className="adm-controls">
-          <div className="adm-wish-env-switch" role="group" aria-label="Wishes environment">
-            <button
-              type="button"
-              className={`adm-env-btn is-prod ${activeEnv === 'production' ? 'is-active' : ''}`}
-              onClick={() => setActiveEnv('production')}
-            >
-              <span>Production ({envCounts.production})</span>
-            </button>
-            <button
-              type="button"
-              className={`adm-env-btn is-test ${activeEnv === 'testing' ? 'is-active' : ''}`}
-              onClick={() => setActiveEnv('testing')}
-            >
-              <span>Testing ({envCounts.testing})</span>
-            </button>
-          </div>
-
           <div className="adm-search-wrap">
             <Search size={14} aria-hidden="true" />
             <input
@@ -237,13 +261,13 @@ export default function AdminWishesTab() {
             onClick={() => setStatusFilter(st)}
           >
             <span>{st.charAt(0).toUpperCase() + st.slice(1)}</span>
-            <strong>{counts[st]}</strong>
+            <strong>{loading ? '—' : counts[st]}</strong>
           </button>
         ))}
       </div>
 
       {loading ? (
-        <div className="adm-state-box">Loading floating wishes...</div>
+        <div className="adm-state-box">Loading {activeEnv} floating wishes...</div>
       ) : paginated.length === 0 ? (
         <div className="adm-state-box">
           No {statusFilter === 'all' ? '' : `${statusFilter} `}{activeEnv} wishes found
@@ -268,6 +292,13 @@ export default function AdminWishesTab() {
                   </div>
 
                   <p className="adm-wish-body">“{wish.message}”</p>
+
+                  {wish.moderation_reason && (
+                    <div className="adm-wish-flag" role="note">
+                      <AlertCircle size={13} aria-hidden="true" />
+                      <span>{wish.moderation_reason}</span>
+                    </div>
+                  )}
 
                   <div className="adm-wish-actions">
                     {wish.status !== 'approved' && (

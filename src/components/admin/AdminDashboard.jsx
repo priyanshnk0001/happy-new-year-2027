@@ -71,6 +71,8 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
   const [selectedDeviceId, setSelectedDeviceId] = useState(null);
   const [selectedNameKey, setSelectedNameKey] = useState(null);
   const [copiedDeviceId, setCopiedDeviceId] = useState(null);
+  const [wishesRefreshTick, setWishesRefreshTick] = useState(0);
+  const [wishesExportFn, setWishesExportFn] = useState(null);
 
   const handleCopyDeviceId = async (deviceId) => {
     if (!deviceId) return;
@@ -307,7 +309,18 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
     setSidebarOpen(false);
   };
 
+  const handleRefresh = () => {
+    fetchVisitors(true);
+    if (activeTab === 'wishes') {
+      setWishesRefreshTick((t) => t + 1);
+    }
+  };
+
   const handleExport = () => {
+    if (activeTab === 'wishes' && typeof wishesExportFn === 'function') {
+      wishesExportFn();
+      return;
+    }
     exportVisitorsToCsv(filteredRecords);
   };
 
@@ -467,7 +480,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
             <button
               type="button"
               className="adm-btn-secondary"
-              onClick={() => fetchVisitors(true)}
+              onClick={handleRefresh}
               disabled={refreshing}
             >
               <RefreshCw size={15} className={refreshing ? 'adm-spin' : ''} aria-hidden="true" />
@@ -477,7 +490,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
               type="button"
               className="adm-btn-primary adm-btn-sm"
               onClick={handleExport}
-              disabled={filteredRecords.length === 0}
+              disabled={activeTab !== 'wishes' && filteredRecords.length === 0}
             >
               <Download size={15} aria-hidden="true" />
               <span className="adm-hide-xs">Export CSV</span>
@@ -1025,8 +1038,14 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
             </section>
           )}
 
-          {/* FLOATING WISHES MODERATION TAB */}
-          {activeTab === 'wishes' && <AdminWishesTab />}
+          {/* FLOATING WISHES MODERATION TAB (follows global sidebar environment) */}
+          {activeTab === 'wishes' && (
+            <AdminWishesTab
+              activeEnv={activeEnv}
+              refreshSignal={wishesRefreshTick}
+              onRegisterExport={setWishesExportFn}
+            />
+          )}
 
           {/* Privacy Disclosure Footer */}
           <footer className="adm-privacy-footer">

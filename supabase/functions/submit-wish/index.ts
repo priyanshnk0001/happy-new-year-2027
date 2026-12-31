@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { moderateWish } from './moderation.ts';
 
 const DEFAULT_PRODUCTION_ORIGINS = ['https://priyanshnk0001.github.io'];
 const DEFAULT_TESTING_ORIGINS = [
@@ -227,6 +228,10 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: false, error: 'Server configuration error.' }, 500, corsHeaders);
   }
 
+  // Server-side automatic moderation (fail-closed -> pending on error).
+  // Any client-supplied status or environment field is completely ignored.
+  const moderation = moderateWish(message, name);
+
   const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
@@ -236,8 +241,10 @@ Deno.serve(async (req: Request) => {
       name,
       is_anonymous: isAnonymous || !name,
       message,
-      status: 'pending',
+      status: moderation.status,
       environment: originCheck.environment,
+      moderation_reason: moderation.reason,
+      auto_moderated: true,
     },
   ]);
 
@@ -246,5 +253,5 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: false, error: 'Unable to save wish.' }, 500, corsHeaders);
   }
 
-  return jsonResponse({ ok: true }, 200, corsHeaders);
+  return jsonResponse({ ok: true, status: moderation.status }, 200, corsHeaders);
 });

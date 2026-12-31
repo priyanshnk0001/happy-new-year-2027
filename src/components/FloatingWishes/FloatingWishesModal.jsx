@@ -84,7 +84,11 @@ export default function FloatingWishesModal({
         // Only trigger success toast and close modal AFTER Edge Function confirms.
         setMessage('');
         onClose?.();
-        onSuccess?.('Your wish has been submitted successfully! ✨');
+        const toastMsg =
+          data.status === 'pending'
+            ? 'Your wish has been submitted for review! ✨'
+            : 'Your wish has been submitted successfully! ✨';
+        onSuccess?.(toastMsg);
       }
     } catch {
       const errMsg = 'Network error while sending your wish. Please try again.';
