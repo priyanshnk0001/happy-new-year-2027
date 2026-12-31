@@ -73,6 +73,9 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
         wishText: generatePersonalizedWish(nameRef.current),
       });
     },
+    clearWishes() {
+      engineRef.current?.clearWishes();
+    },
   }));
 
   const toCanvasCoords = (clientX, clientY) => {

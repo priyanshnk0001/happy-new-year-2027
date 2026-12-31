@@ -1,5 +1,4 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
-import { UserPen } from 'lucide-react';
 import IntroScreen from './components/IntroScreen';
 import FireworksExperience from './components/FireworksExperience';
 import SoundController from './components/SoundController';
@@ -11,7 +10,7 @@ import { audioEngine } from './utils/audioEngine';
 const ThreeScene = lazy(() => import('./components/ThreeScene'));
 
 export default function App() {
-  const { visitorName, hasEntered, setHasEntered, submitName, resetName } = usePersonalization();
+  const { visitorName, hasEntered, setHasEntered, submitName } = usePersonalization();
   const reducedMotion = useReducedMotion();
 
   const [sceneMood, setSceneMood] = useState(0);
@@ -58,18 +57,6 @@ export default function App() {
         </div>
 
         <div className="chrome-actions">
-          {hasEntered && (
-            <button
-              type="button"
-              className="btn-ghost-icon"
-              onClick={resetName}
-              aria-label="Change visitor name"
-              title="Change name"
-            >
-              <UserPen size={16} aria-hidden="true" />
-              <span className="chrome-label">Name</span>
-            </button>
-          )}
           <SoundController soundEnabled={soundEnabled} onToggle={handleToggleSound} />
         </div>
       </header>

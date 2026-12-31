@@ -86,6 +86,10 @@ export class FireworksEngine {
     this.onExplosion = typeof fn === 'function' ? fn : null;
   }
 
+  clearWishes() {
+    this.floatingWishes.length = 0;
+  }
+
   wrapWishLines(ctx, text, maxWidth) {
     if (ctx.measureText(text).width <= maxWidth) {
       return [text];
@@ -285,9 +289,12 @@ export class FireworksEngine {
   explode(x, y, styleObj, scale = 1, playSound = false, wishText = null, isUserTriggered = false) {
     if (playSound) audioEngine.playFireworkPop();
     const { name, colors } = styleObj;
-    const resolvedWish = wishText || generatePersonalizedWish(this.visitorName);
-    if (resolvedWish) {
-      this.spawnExplosionWish(x, y, resolvedWish, colors[0]);
+    // Ambient background fireworks never spawn text (prevents overlapping welcome typography)
+    if (isUserTriggered) {
+      const resolvedWish = wishText || generatePersonalizedWish(this.visitorName);
+      if (resolvedWish) {
+        this.spawnExplosionWish(x, y, resolvedWish, colors[0]);
+      }
     }
     if (this.onExplosion) {
       this.onExplosion({ x, y, style: name, isUserTriggered });

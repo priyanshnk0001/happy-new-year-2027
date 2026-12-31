@@ -68,10 +68,11 @@ export default function FireworksExperience({
           setPhase('transition');
           onOrbPulse?.();
           onCameraShake?.();
-          // Allow the 7th explosion's sparkling animation to complete, then dim & pause emotionally
+          // Allow the 7th explosion's sparkling animation to complete, then clear wishes & show message
           transitionTimerRef.current = window.setTimeout(() => {
+            fwRef.current?.clearWishes();
             setPhase('message');
-            audioEngine.playChime(523.25, 0.14);
+            audioEngine.playChime(523.25, 0.12);
           }, reducedMotion ? 600 : 1950);
         }
         return next;
@@ -86,10 +87,11 @@ export default function FireworksExperience({
 
   const handleReplay = useCallback(() => {
     clearTransitionTimer();
+    fwRef.current?.clearWishes();
     messageTriggeredRef.current = false;
     setExplosionCount(0);
     setPhase('welcome');
-    audioEngine.playChime(523.25, 0.12);
+    audioEngine.softResetForReplay();
   }, [clearTransitionTimer]);
 
   const ambientRate =

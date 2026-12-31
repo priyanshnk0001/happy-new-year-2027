@@ -1,13 +1,25 @@
-// Optional procedural Web Audio sound engine.
-// Silent by default, unlocked strictly on user interaction, zero external copyrighted audio files.
+// Original procedural Web Audio New Year instrumental:
+// Soft cinematic piano arpeggios, warm atmospheric string pads, and delicate sparkling bells.
+// Silent by default, unlocked strictly on user interaction, zero copyrighted files.
+
+// Hopeful, nostalgic cinematic progression: Cmaj9 -> Am9 -> Fmaj7 -> G6sus4
+const CHORD_PROGRESSION = [
+  { pad: [130.81, 164.81, 196.0, 246.94], piano: [261.63, 329.63, 392.0, 493.88, 587.33, 493.88, 392.0, 329.63], bell: 1046.5 },
+  { pad: [110.0, 130.81, 164.81, 196.0], piano: [220.0, 261.63, 329.63, 392.0, 493.88, 392.0, 329.63, 261.63], bell: 987.77 },
+  { pad: [87.31, 130.81, 164.81, 220.0], piano: [174.61, 261.63, 329.63, 440.0, 523.25, 440.0, 329.63, 261.63], bell: 1174.66 },
+  { pad: [98.0, 146.83, 196.0, 246.94], piano: [196.0, 293.66, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66], bell: 1318.51 },
+];
 
 class CosmicAudioEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
-    this.ambientGain = null;
-    this.ambientOscs = [];
+    this.musicGain = null;
     this.enabled = false;
+    this.seqTimer = null;
+    this.chordIndex = 0;
+    this.stepIndex = 0;
+    this.activePadOscs = [];
   }
 
   ensureContext() {
@@ -18,6 +30,10 @@ class CosmicAudioEngine {
       this.masterGain = this.ctx.createGain();
       this.masterGain.gain.value = 0.0;
       this.masterGain.connect(this.ctx.destination);
+
+      this.musicGain = this.ctx.createGain();
+      this.musicGain.gain.value = 0.55;
+      this.musicGain.connect(this.masterGain);
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
@@ -26,58 +42,137 @@ class CosmicAudioEngine {
   }
 
   setEnabled(enabled) {
-    this.enabled = enabled;
-    if (enabled) {
+    this.enabled = Boolean(enabled);
+    if (this.enabled) {
       const ctx = this.ensureContext();
       if (!ctx) return false;
-      this.startAmbient();
+      this.startInstrumentalLoop();
       this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
-      this.masterGain.gain.linearRampToValueAtTime(0.42, ctx.currentTime + 0.6);
-      this.playChime(523.25, 0.25);
+      this.masterGain.gain.setValueAtTime(Math.max(this.masterGain.gain.value, 0.0001), ctx.currentTime);
+      this.masterGain.gain.linearRampToValueAtTime(0.42, ctx.currentTime + 1.4);
     } else if (this.ctx && this.masterGain) {
       this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
-      this.masterGain.gain.linearRampToValueAtTime(0.0, this.ctx.currentTime + 0.35);
+      this.masterGain.gain.linearRampToValueAtTime(0.0, this.ctx.currentTime + 0.55);
     }
     return this.enabled;
   }
 
-  startAmbient() {
-    if (!this.ctx || this.ambientOscs.length > 0) return;
+  softResetForReplay() {
+    if (!this.enabled || !this.ctx || !this.musicGain) return;
+    const now = this.ctx.currentTime;
+    this.musicGain.gain.cancelScheduledValues(now);
+    this.musicGain.gain.linearRampToValueAtTime(0.28, now + 0.35);
+    this.musicGain.gain.linearRampToValueAtTime(0.55, now + 1.6);
+  }
 
-    this.ambientGain = this.ctx.createGain();
-    this.ambientGain.gain.value = 0.09;
+  playPadChord(freqs, duration = 5.4) {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain) return;
+    const now = ctx.currentTime;
 
-    const filter = this.ctx.createBiquadFilter();
+    const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 420;
-    filter.Q.value = 1.2;
+    filter.frequency.setValueAtTime(520, now);
+    filter.Q.value = 0.7;
 
-    this.ambientGain.connect(filter);
-    filter.connect(this.masterGain);
+    const padGain = ctx.createGain();
+    padGain.gain.setValueAtTime(0.0001, now);
+    padGain.gain.linearRampToValueAtTime(0.085, now + 1.45);
+    padGain.gain.setValueAtTime(0.085, now + duration - 1.8);
+    padGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-    // Warm cosmic chord (C2, G2, D3, E3)
-    const freqs = [65.41, 98.0, 146.83, 164.81];
-    this.ambientOscs = freqs.map((f, i) => {
-      const osc = this.ctx.createOscillator();
-      osc.type = i % 2 === 0 ? 'sine' : 'triangle';
-      osc.frequency.value = f;
-      const g = this.ctx.createGain();
-      g.gain.value = i === 0 ? 0.35 : 0.14;
-      osc.connect(g);
-      g.connect(this.ambientGain);
-      osc.start();
-      return osc;
+    filter.connect(padGain);
+    padGain.connect(this.musicGain);
+
+    freqs.forEach((f, idx) => {
+      const osc = ctx.createOscillator();
+      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(f, now);
+      osc.detune.setValueAtTime(idx % 2 === 0 ? -4 : 4, now);
+      osc.connect(filter);
+      osc.start(now);
+      osc.stop(now + duration + 0.08);
     });
   }
 
-  playChime(freq = 659.25, volume = 0.18) {
+  playPianoNote(freq, volume = 0.14) {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain) return;
+    const now = ctx.currentTime;
+
+    const body = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const noteGain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+
+    body.type = 'triangle';
+    body.frequency.setValueAtTime(freq, now);
+    overtone.type = 'sine';
+    overtone.frequency.setValueAtTime(freq * 2, now);
+
+    const overGain = ctx.createGain();
+    overGain.gain.value = 0.22;
+
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(2200, now);
+    filter.frequency.exponentialRampToValueAtTime(620, now + 2.2);
+
+    noteGain.gain.setValueAtTime(0.0001, now);
+    noteGain.gain.linearRampToValueAtTime(volume, now + 0.025);
+    noteGain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8);
+
+    body.connect(filter);
+    overtone.connect(overGain);
+    overGain.connect(filter);
+    filter.connect(noteGain);
+    noteGain.connect(this.musicGain);
+
+    body.start(now);
+    overtone.start(now);
+    body.stop(now + 2.9);
+    overtone.stop(now + 2.9);
+  }
+
+  startInstrumentalLoop() {
+    if (this.seqTimer) return; // Never restart music if already playing across scenes
+
+    const tick = () => {
+      if (!this.ctx) return;
+      const chord = CHORD_PROGRESSION[this.chordIndex % CHORD_PROGRESSION.length];
+
+      if (this.stepIndex === 0) {
+        this.playPadChord(chord.pad, 5.8);
+      }
+
+      if (this.enabled) {
+        const pianoFreq = chord.piano[this.stepIndex % chord.piano.length];
+        this.playPianoNote(pianoFreq, this.stepIndex === 0 ? 0.16 : 0.11);
+
+        // Delicate sparkling bell accent once per bar
+        if (this.stepIndex === 4) {
+          this.playChime(chord.bell, 0.045);
+        }
+      }
+
+      this.stepIndex += 1;
+      if (this.stepIndex >= 8) {
+        this.stepIndex = 0;
+        this.chordIndex = (this.chordIndex + 1) % CHORD_PROGRESSION.length;
+      }
+    };
+
+    tick();
+    this.seqTimer = window.setInterval(tick, 680); // Peaceful ~88 BPM eighth-note drift
+  }
+
+  playChime(freq = 659.25, volume = 0.14) {
     if (!this.enabled) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
-    const osc2 = this.ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
 
     osc.type = 'sine';
@@ -86,8 +181,8 @@ class CosmicAudioEngine {
     osc2.frequency.setValueAtTime(freq * 1.5, now);
 
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(volume, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+    gain.gain.linearRampToValueAtTime(volume, now + 0.04);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
 
     osc.connect(gain);
     osc2.connect(gain);
@@ -95,15 +190,15 @@ class CosmicAudioEngine {
 
     osc.start(now);
     osc2.start(now);
-    osc.stop(now + 1.85);
-    osc2.stop(now + 1.85);
+    osc.stop(now + 2.5);
+    osc2.stop(now + 2.5);
   }
 
   playCelebrationChord() {
     if (!this.enabled) return;
     const notes = [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((n, idx) => {
-      setTimeout(() => this.playChime(n, 0.16), idx * 90);
+      setTimeout(() => this.playChime(n, 0.1), idx * 110);
     });
   }
 
@@ -113,11 +208,11 @@ class CosmicAudioEngine {
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const bufferSize = ctx.sampleRate * 0.45;
+    const bufferSize = ctx.sampleRate * 0.42;
     const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
-      const env = Math.pow(1 - i / bufferSize, 2.2);
+      const env = Math.pow(1 - i / bufferSize, 2.3);
       data[i] = (Math.random() * 2 - 1) * env;
     }
 
@@ -127,24 +222,26 @@ class CosmicAudioEngine {
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
     filter.frequency.setValueAtTime(480 + Math.random() * 620, now);
-    filter.Q.value = 0.8;
+    filter.Q.value = 0.85;
 
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.24, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
 
     noise.connect(filter);
     filter.connect(gain);
     gain.connect(this.masterGain);
 
     noise.start(now);
-    noise.stop(now + 0.45);
+    noise.stop(now + 0.42);
   }
 
   dispose() {
     try {
-      this.ambientOscs.forEach((o) => o.stop());
-      this.ambientOscs = [];
+      if (this.seqTimer) {
+        clearInterval(this.seqTimer);
+        this.seqTimer = null;
+      }
       if (this.ctx) {
         this.ctx.close();
         this.ctx = null;

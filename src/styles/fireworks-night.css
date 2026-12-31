@@ -57,7 +57,7 @@
   gap: clamp(0.7rem, 2vh, 1.2rem);
 }
 
-/* Stage 01: Lower-Anchored Personalized Welcome Screen (Upper 30-40% open for fireworks) */
+/* Stage 01: Lower-Anchored Personalized Welcome Screen (Upper 40-45% open for fireworks) */
 .fn-welcome-layout {
   width: 100%;
   max-width: 720px;
@@ -66,9 +66,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: clamp(0.65rem, 1.9vh, 1.25rem);
-  padding-top: clamp(18vh, 26vh, 34vh);
-  padding-bottom: clamp(0.4rem, 1.8vh, 1.4rem);
+  gap: clamp(0.55rem, 1.5vh, 1.05rem);
+  padding-top: clamp(28vh, 38vh, 44vh);
+  padding-bottom: clamp(0.45rem, 1.6vh, 1.25rem);
   pointer-events: none;
 }
 
@@ -766,8 +766,13 @@
 
 @media (max-width: 640px) {
   .fn-welcome-layout {
-    padding-top: clamp(20vh, 28vh, 36vh);
-    gap: 0.7rem;
+    padding-top: clamp(30vh, 40vh, 45vh);
+    gap: 0.55rem;
+  }
+
+  .fn-orb-showcase {
+    width: clamp(118px, 31vw, 152px);
+    height: clamp(118px, 31vw, 152px);
   }
 
   .fn-hold-orb {
@@ -785,15 +790,15 @@
   }
 }
 
-@media (max-height: 620px) {
+@media (max-height: 680px) {
   .fn-welcome-layout {
-    padding-top: 6vh;
-    gap: 0.45rem;
+    padding-top: clamp(10vh, 16vh, 22vh);
+    gap: 0.42rem;
   }
 
   .fn-orb-showcase {
-    width: 108px;
-    height: 108px;
+    width: 106px;
+    height: 106px;
   }
 
   .fn-tap-indicator {

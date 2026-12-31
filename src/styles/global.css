@@ -236,6 +236,10 @@ button {
   transition: transform 0.35s var(--ease-soft), box-shadow 0.35s var(--ease-soft), filter 0.35s ease;
   overflow: hidden;
   white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .btn-primary::after {
@@ -245,16 +249,20 @@ button {
   background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.42) 50%, transparent 80%);
   transform: translateX(-120%);
   transition: transform 0.75s var(--ease-soft);
+  pointer-events: none;
 }
 
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 16px 42px rgba(232, 199, 123, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-  filter: brightness(1.04);
-}
+/* Gate hover lift & shimmer to true pointer devices so mobile never needs a double-tap */
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 42px rgba(232, 199, 123, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    filter: brightness(1.04);
+  }
 
-.btn-primary:hover::after {
-  transform: translateX(120%);
+  .btn-primary:hover::after {
+    transform: translateX(120%);
+  }
 }
 
 .btn-primary:active {
@@ -281,12 +289,16 @@ button {
   -webkit-backdrop-filter: blur(14px);
   transition: transform 0.35s var(--ease-soft), border-color 0.3s ease, background 0.3s ease;
   white-space: nowrap;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.btn-secondary:hover {
-  transform: translateY(-2px);
-  border-color: rgba(232, 199, 123, 0.65);
-  background: rgba(24, 34, 62, 0.72);
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover {
+    transform: translateY(-2px);
+    border-color: rgba(232, 199, 123, 0.65);
+    background: rgba(24, 34, 62, 0.72);
+  }
 }
 
 .btn-secondary:active {
@@ -523,6 +535,7 @@ button {
   align-items: center;
   gap: 1rem;
   margin-top: 0.4rem;
+  touch-action: manipulation;
 }
 
 .name-input-shell {
