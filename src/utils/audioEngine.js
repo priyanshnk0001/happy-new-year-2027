@@ -10,6 +10,26 @@ const CHORD_PROGRESSION = [
   { pad: [98.0, 146.83, 196.0, 246.94], piano: [196.0, 293.66, 329.63, 392.0, 493.88, 392.0, 329.63, 293.66], bell: 1318.51 },
 ];
 
+const SOUND_PREF_KEY = 'hny2027_sound_pref';
+
+function readSavedSoundPref() {
+  try {
+    const val = window.localStorage.getItem(SOUND_PREF_KEY);
+    if (val === 'off') return false;
+    return true; // Default to ON for first-time visitors with no saved preference
+  } catch {
+    return true;
+  }
+}
+
+function writeSavedSoundPref(enabled) {
+  try {
+    window.localStorage.setItem(SOUND_PREF_KEY, enabled ? 'on' : 'off');
+  } catch {
+    // Ignore storage errors (private mode, restricted iframes)
+  }
+}
+
 class CosmicAudioEngine {
   constructor() {
     this.ctx = null;
@@ -20,8 +40,12 @@ class CosmicAudioEngine {
     this.chordIndex = 0;
     this.stepIndex = 0;
     this.activePadOscs = [];
-    this.userMuted = false;
+    this.userMuted = typeof window !== 'undefined' ? !readSavedSoundPref() : false;
     this.onStateChange = null;
+  }
+
+  getPreferredEnabled() {
+    return !this.userMuted;
   }
 
   setStateListener(fn) {
@@ -140,6 +164,7 @@ class CosmicAudioEngine {
     this.enabled = Boolean(enabled);
     if (fromUserToggle) {
       this.userMuted = !this.enabled;
+      writeSavedSoundPref(this.enabled);
     }
     if (this.enabled) {
       const ctx = this.ensureContext();

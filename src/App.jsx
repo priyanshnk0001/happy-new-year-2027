@@ -31,11 +31,16 @@ export default function App() {
     };
 
     const handleFirstInteraction = (e) => {
+      // Respect manual toggle button clicks directly
       if (e?.target?.closest?.('button[aria-pressed]')) {
+        return;
+      }
+      // If user previously saved OFF, do not auto-start
+      if (!audioEngine.getPreferredEnabled()) {
         cleanupUnlock();
         return;
       }
-      // Synchronous unlock inside the genuine user gesture (works on iOS Safari & HTTPS github.io)
+      // Synchronous unlock inside genuine user gesture (works on iOS Safari & GitHub Pages HTTPS)
       audioEngine.unlockFromGesture();
       if (audioEngine.isActuallyRunning()) {
         setSoundEnabled(true);
@@ -43,23 +48,27 @@ export default function App() {
       }
     };
 
-    // Attempt autoplay immediately on load; otherwise wait for the very first gesture
-    audioEngine.tryAutoplay().then((running) => {
-      if (!active) return;
-      if (running) {
-        setSoundEnabled(true);
-      } else {
-        events.forEach((evt) =>
-          window.addEventListener(evt, handleFirstInteraction, { capture: true, passive: true })
-        );
-      }
-    });
+    // Only attempt autoplay / gesture unlock when saved preference is ON (default for first-time visitors)
+    if (audioEngine.getPreferredEnabled()) {
+      audioEngine.tryAutoplay().then((running) => {
+        if (!active) return;
+        if (running) {
+          setSoundEnabled(true);
+        } else {
+          events.forEach((evt) =>
+            window.addEventListener(evt, handleFirstInteraction, { capture: true, passive: true })
+          );
+        }
+      });
+    } else {
+      setSoundEnabled(false);
+    }
 
     return () => {
       active = false;
       cleanupUnlock();
       audioEngine.setStateListener(null);
-      audioEngine.dispose();
+      // Do NOT close the singleton AudioContext here (prevents React StrictMode double-mount from killing audio)
     };
   }, []);
 
