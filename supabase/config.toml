@@ -1,0 +1,8 @@
+# Supabase project configuration for Edge Functions
+# record-visitor uses verify_jwt = false because the public frontend authenticates
+# requests with a modern publishable key (sb_publishable_...), which is NOT a JWT.
+# The public apikey header is NOT treated as authentication; input validation,
+# origin allowlisting, payload caps, rate limiting, and DB trigger checks protect writes.
+
+[functions.record-visitor]
+verify_jwt = false
