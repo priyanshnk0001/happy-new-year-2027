@@ -7,19 +7,28 @@ import {
   EMOTIONAL_SIGN_OFF,
 } from '../data/emotionalMessage';
 
-function renderWithHighlightedName(text, name) {
+function renderWithHighlightedName(text, name, isGreetingLine = false) {
   if (!name) return text;
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const parts = text.split(new RegExp(`(${escaped})`, 'g'));
-  return parts.map((part, idx) =>
-    part === name ? (
-      <span key={idx} className="em-name-highlight">
-        {part}
-      </span>
-    ) : (
-      <span key={idx}>{part}</span>
-    )
-  );
+  return parts.map((part, idx) => {
+    if (part === name) {
+      return (
+        <span key={idx} className="em-name-highlight">
+          {part}
+        </span>
+      );
+    }
+    if (isGreetingLine && idx === 0 && part.startsWith('Dear')) {
+      return (
+        <span key={idx}>
+          <span className="em-dear-word">Dear</span>
+          {part.slice(4)}
+        </span>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
 }
 
 const GOLD_SPECKS = Array.from({ length: 14 }, (_, i) => ({
@@ -162,8 +171,8 @@ export default function EmotionalMessageOverlay({ visitorName, onReplay, reduced
             if (visibleChars === 0 && idx > 0) return null;
 
             return (
-              <p key={idx} className={`em-paragraph ${idx === 0 ? 'em-dear-line' : ''}`}>
-                {renderWithHighlightedName(sliceText, visitorName)}
+              <p key={idx} className="em-paragraph">
+                {renderWithHighlightedName(sliceText, visitorName, idx === 0)}
                 {isActivePara && <span className="fn-caret" aria-hidden="true" />}
               </p>
             );

@@ -931,22 +931,26 @@
 .em-paragraph {
   font-family: var(--font-serif);
   font-size: clamp(1.22rem, 3.3vw, 1.72rem);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.58;
   color: rgba(255, 252, 244, 0.92);
   text-shadow: 0 4px 24px rgba(5, 6, 16, 0.92);
   max-width: 34ch;
 }
 
-.em-paragraph.em-dear-line {
-  font-size: calc(clamp(1.22rem, 3.3vw, 1.72rem) * 1.1);
+.em-dear-word {
+  font-size: 1.32em; /* previous 1.1x × 1.20 */
+}
+
+.em-paragraph:first-child .em-name-highlight {
+  font-size: 1.68em; /* previous 1.2x × 1.40 */
 }
 
 .em-name-highlight {
   font-size: 1.2em;
   color: var(--gold-bright);
   font-style: italic;
-  font-weight: 600;
+  font-weight: 700;
   text-shadow: 0 0 22px rgba(232, 199, 123, 0.52);
 }
 
@@ -955,7 +959,7 @@
   font-family: var(--font-serif);
   font-size: clamp(1.42rem, 3.8vw, 2.1rem);
   font-style: italic;
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.38;
   color: #fff8e6;
   text-shadow: 0 0 32px rgba(232, 199, 123, 0.42);
