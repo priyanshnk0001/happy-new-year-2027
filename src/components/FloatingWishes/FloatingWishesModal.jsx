@@ -139,7 +139,7 @@ export default function FloatingWishesModal({
               id="fw-wish-name"
               type="text"
               maxLength={MAX_NAME_LEN}
-              placeholder={isAnonymous ? 'Anonymous' : 'e.g. Priya'}
+              placeholder={isAnonymous ? 'Anonymous' : 'Your name'}
               value={isAnonymous ? '' : name}
               disabled={isAnonymous || submitting}
               onChange={(e) => setName(e.target.value)}
