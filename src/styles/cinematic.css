@@ -27,59 +27,6 @@
   overflow: hidden;
 }
 
-/* Integrated Subtle Countdown */
-.stage-countdown-slot {
-  position: fixed;
-  top: max(1rem, var(--safe-top));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 35;
-  pointer-events: none;
-}
-
-.inline-countdown {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-height: 36px;
-  padding: 0.35rem 0.9rem;
-  border-radius: var(--radius-pill);
-  background: rgba(11, 16, 32, 0.56);
-  border: 1px solid rgba(232, 199, 123, 0.22);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  font-size: 0.72rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.inline-countdown .countdown-digits {
-  color: var(--gold-bright);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.inline-countdown.is-arrived {
-  color: var(--gold-bright);
-  border-color: rgba(232, 199, 123, 0.42);
-}
-
-.countdown-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--gold-champagne);
-  box-shadow: 0 0 10px var(--gold-champagne);
-  animation: dotPulse 1.8s ease-in-out infinite;
-}
-
-@keyframes dotPulse {
-  0%, 100% { opacity: 0.5; transform: scale(0.9); }
-  50% { opacity: 1; transform: scale(1.2); }
-}
-
 /* Scene Viewport */
 .scene-viewport {
   position: relative;
@@ -807,11 +754,6 @@
 
 /* Mobile Refinements (320px+) */
 @media (max-width: 640px) {
-  .stage-countdown-slot {
-    top: auto;
-    bottom: max(5.6rem, calc(var(--safe-bottom) + 4.9rem));
-  }
-
   .const-label {
     display: none;
   }

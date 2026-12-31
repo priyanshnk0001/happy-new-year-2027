@@ -28,6 +28,7 @@ export class FireworksEngine {
     this.rockets = [];
     this.floatingWishes = [];
     this.visitorName = options.visitorName || '';
+    this.onExplosion = options.onExplosion || null;
 
     this.rafId = null;
     this.ambientIntervalMs = 0;
@@ -79,6 +80,10 @@ export class FireworksEngine {
 
   setVisitorName(name) {
     this.visitorName = (name || '').trim();
+  }
+
+  setOnExplosion(fn) {
+    this.onExplosion = typeof fn === 'function' ? fn : null;
   }
 
   wrapWishLines(ctx, text, maxWidth) {
@@ -252,6 +257,7 @@ export class FireworksEngine {
       scale: opts.scale ?? (this.isMobile ? 0.92 : 1.08),
       playSound: Boolean(opts.playSound),
       wishText: opts.wishText || null,
+      isUserTriggered: Boolean(opts.isUserTriggered),
       trail: [],
     });
 
@@ -276,12 +282,15 @@ export class FireworksEngine {
     }
   }
 
-  explode(x, y, styleObj, scale = 1, playSound = false, wishText = null) {
+  explode(x, y, styleObj, scale = 1, playSound = false, wishText = null, isUserTriggered = false) {
     if (playSound) audioEngine.playFireworkPop();
     const { name, colors } = styleObj;
     const resolvedWish = wishText || generatePersonalizedWish(this.visitorName);
     if (resolvedWish) {
       this.spawnExplosionWish(x, y, resolvedWish, colors[0]);
+    }
+    if (this.onExplosion) {
+      this.onExplosion({ x, y, style: name, isUserTriggered });
     }
     const base = this.isMobile ? 54 : 96;
     const count = Math.round(base * scale);
@@ -403,7 +412,7 @@ export class FireworksEngine {
         ctx.fill();
 
         if (r.framesLeft <= 0) {
-          this.explode(r.targetX, r.targetY, r.style, r.scale, r.playSound, r.wishText);
+          this.explode(r.targetX, r.targetY, r.style, r.scale, r.playSound, r.wishText, r.isUserTriggered);
           this.rockets.splice(i, 1);
         }
       }

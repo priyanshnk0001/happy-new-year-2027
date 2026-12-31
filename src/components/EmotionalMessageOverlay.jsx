@@ -1,0 +1,162 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { RotateCcw } from 'lucide-react';
+import {
+  EMOTIONAL_MESSAGE_PARAGRAPHS,
+  EMOTIONAL_FINAL_LINE,
+  EMOTIONAL_SIGN_OFF,
+} from '../data/emotionalMessage';
+
+function renderWithHighlightedName(text, name) {
+  if (!name) return text;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const parts = text.split(new RegExp(`(${escaped})`, 'g'));
+  return parts.map((part, idx) =>
+    part === name ? (
+      <span key={idx} className="em-name-highlight">
+        {part}
+      </span>
+    ) : (
+      <span key={idx}>{part}</span>
+    )
+  );
+}
+
+const GOLD_SPECKS = Array.from({ length: 14 }, (_, i) => ({
+  id: i,
+  left: `${6 + ((i * 37) % 88)}%`,
+  top: `${8 + ((i * 53) % 84)}%`,
+  size: 2 + (i % 3),
+  delay: `${(i * 0.45) % 4}s`,
+  dur: `${4.5 + (i % 4)}s`,
+}));
+
+export default function EmotionalMessageOverlay({ visitorName, onReplay, reducedMotion = false }) {
+  const containerRef = useRef(null);
+  const resolvedParagraphs = useMemo(
+    () => EMOTIONAL_MESSAGE_PARAGRAPHS.map((p) => p.replaceAll('{{NAME}}', visitorName)),
+    [visitorName]
+  );
+
+  const totalChars = useMemo(
+    () => resolvedParagraphs.reduce((sum, p) => sum + Array.from(p).length, 0),
+    [resolvedParagraphs]
+  );
+
+  const [typedCount, setTypedCount] = useState(reducedMotion ? totalChars : 0);
+  const [typingDone, setTypingDone] = useState(reducedMotion);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return undefined;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.em-shell',
+        { opacity: 0, y: 18 },
+        { opacity: 1, y: 0, duration: reducedMotion ? 0.35 : 0.95, ease: 'power3.out' }
+      );
+    }, el);
+
+    if (reducedMotion) {
+      setTypedCount(totalChars);
+      setTypingDone(true);
+      return () => ctx.revert();
+    }
+
+    const proxy = { count: 0 };
+    const tween = gsap.to(proxy, {
+      count: totalChars,
+      duration: Math.max(4.5, totalChars * 0.032),
+      ease: 'none',
+      delay: 0.45,
+      onUpdate: () => {
+        setTypedCount(Math.floor(proxy.count));
+      },
+      onComplete: () => {
+        setTypedCount(totalChars);
+        setTypingDone(true);
+      },
+    });
+
+    return () => {
+      tween.kill();
+      ctx.revert();
+    };
+  }, [totalChars, reducedMotion]);
+
+  useEffect(() => {
+    if (!typingDone || !containerRef.current) return undefined;
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.em-finale-reveal',
+        { opacity: 0, y: 16 },
+        { opacity: 1, y: 0, duration: reducedMotion ? 0.2 : 0.85, stagger: 0.28, ease: 'power3.out' }
+      );
+    }, containerRef);
+    return () => ctx.revert();
+  }, [typingDone, reducedMotion]);
+
+  let consumed = 0;
+
+  return (
+    <div ref={containerRef} className="em-overlay" role="dialog" aria-label="Personalized New Year 2027 message">
+      {/* Subtle floating golden particles around text */}
+      <div className="em-dust-layer" aria-hidden="true">
+        {GOLD_SPECKS.map((s) => (
+          <span
+            key={s.id}
+            className="em-dust-dot"
+            style={{
+              left: s.left,
+              top: s.top,
+              width: `${s.size}px`,
+              height: `${s.size}px`,
+              animationDelay: s.delay,
+              animationDuration: s.dur,
+            }}
+          />
+        ))}
+      </div>
+
+      <div className="em-shell">
+        <div className="em-scroll-body">
+          {resolvedParagraphs.map((para, idx) => {
+            const chars = Array.from(para);
+            const start = consumed;
+            consumed += chars.length;
+            const visibleChars = Math.max(0, Math.min(chars.length, typedCount - start));
+            const sliceText = chars.slice(0, visibleChars).join('');
+            const isActivePara = !typingDone && typedCount >= start && typedCount < consumed;
+
+            if (visibleChars === 0 && idx > 0) return null;
+
+            return (
+              <p key={idx} className="em-paragraph">
+                {renderWithHighlightedName(sliceText, visitorName)}
+                {isActivePara && <span className="fn-caret" aria-hidden="true" />}
+              </p>
+            );
+          })}
+
+          {typingDone && (
+            <>
+              <p className="em-final-line em-finale-reveal">
+                &ldquo;{EMOTIONAL_FINAL_LINE}&rdquo;
+              </p>
+              <p className="em-signoff gold-text em-finale-reveal">
+                {EMOTIONAL_SIGN_OFF}
+              </p>
+              <div className="em-action-row em-finale-reveal">
+                <button type="button" className="btn-primary" onClick={onReplay}>
+                  <RotateCcw size={16} aria-hidden="true" />
+                  <span>Replay Experience</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

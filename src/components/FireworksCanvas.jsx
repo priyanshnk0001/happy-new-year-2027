@@ -3,19 +3,25 @@ import { FireworksEngine } from '../fireworks/FireworksEngine';
 import { generatePersonalizedWish } from '../data/wishes';
 
 const FireworksCanvas = forwardRef(function FireworksCanvas(
-  { visitorName = '', interactive = true, ambientIntervalMs = 0, reducedMotion = false, onFirstTap, onLaunchCount },
+  { visitorName = '', interactive = true, ambientIntervalMs = 0, reducedMotion = false, onFirstTap, onExplosion },
   ref
 ) {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const nameRef = useRef(visitorName);
+  const onExplosionRef = useRef(onExplosion);
   nameRef.current = visitorName;
+  onExplosionRef.current = onExplosion;
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return undefined;
 
-    const engine = new FireworksEngine(canvas, { reducedMotion, visitorName });
+    const engine = new FireworksEngine(canvas, {
+      reducedMotion,
+      visitorName,
+      onExplosion: (info) => onExplosionRef.current?.(info),
+    });
     engineRef.current = engine;
 
     const onExternalFirework = (e) => {
@@ -78,12 +84,12 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
   const fireAt = (clientX, clientY, playSound = true, vibrate = true) => {
     if (!interactive || !engineRef.current) return;
     const { x, y } = toCanvasCoords(clientX, clientY);
-    engineRef.current.launchTo(x, y, {
+    engineRef.current?.launchTo(x, y, {
       playSound,
       vibrate,
+      isUserTriggered: true,
       wishText: generatePersonalizedWish(nameRef.current),
     });
-    onLaunchCount?.();
     onFirstTap?.();
   };
 

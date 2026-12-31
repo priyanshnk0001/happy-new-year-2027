@@ -25,11 +25,6 @@
     max-width: 310px;
   }
 
-  .countdown-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.7rem;
-  }
-
   .wish-actions {
     flex-direction: column;
     width: 100%;
@@ -69,10 +64,6 @@
 
   .hero-title-year {
     font-size: 4.1rem;
-  }
-
-  .countdown-value {
-    font-size: 1.85rem;
   }
 }
 

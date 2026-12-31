@@ -6,7 +6,6 @@ import { pickRandomWish } from '../data/wishes';
 import MagicEnvelope from './MagicEnvelope';
 import ConstellationScene from './ConstellationScene';
 import TouchStarsLayer from './TouchStarsLayer';
-import InlineCountdown from './InlineCountdown';
 import { audioEngine } from '../utils/audioEngine';
 
 export default function CinematicJourney({
@@ -251,11 +250,6 @@ export default function CinematicJourney({
 
   return (
     <div ref={stageRef} className="cinematic-stage" onClick={handleStageTap}>
-      {/* Subtle integrated countdown (only secondary, auto-switches after midnight) */}
-      <div className="stage-countdown-slot">
-        <InlineCountdown />
-      </div>
-
       {/* Expanding Magic Orb wave ring + short wish toast */}
       {orbWaveKey > 0 && <span key={orbWaveKey} className="orb-ripple-wave" aria-hidden="true" />}
       {orbToast && (

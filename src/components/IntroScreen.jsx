@@ -65,6 +65,7 @@ export default function IntroScreen({ initialName = '', onSubmitName, onComplete
   const innerRef = useRef(null);
   const dissolveRef = useRef(null);
   const revealRef = useRef(null);
+  const submittingRef = useRef(false);
   const [transitioning, setTransitioning] = useState(false);
   const [revealName, setRevealName] = useState('');
 
@@ -77,16 +78,18 @@ export default function IntroScreen({ initialName = '', onSubmitName, onComplete
         duration: 0.95,
         stagger: 0.14,
         ease: 'power3.out',
-        clearProps: 'transform',
+        clearProps: 'transform,opacity',
       });
     }, screenRef);
     return () => ctx.revert();
   }, [reducedMotion]);
 
   const handleNameSubmit = (raw) => {
+    if (submittingRef.current) return { ok: true, name: revealName };
     const res = onSubmitName(raw);
     if (!res.ok) return res;
 
+    submittingRef.current = true;
     setTransitioning(true);
     setRevealName(res.name);
 
@@ -96,7 +99,7 @@ export default function IntroScreen({ initialName = '', onSubmitName, onComplete
       window.setTimeout(() => {
         stopParticles();
         onComplete(res.name);
-      }, 450);
+      }, 300);
       return res;
     }
 
@@ -109,11 +112,11 @@ export default function IntroScreen({ initialName = '', onSubmitName, onComplete
 
     tl.to(innerRef.current, {
       opacity: 0,
-      scale: 0.92,
-      filter: 'blur(10px)',
-      duration: 0.55,
+      scale: 0.94,
+      filter: 'blur(8px)',
+      duration: 0.42,
       ease: 'power2.in',
-    }).to({}, { duration: 1.35 });
+    }).to({}, { duration: 1.15 });
 
     return res;
   };
@@ -132,9 +135,9 @@ export default function IntroScreen({ initialName = '', onSubmitName, onComplete
     );
     gsap.to(revealRef.current, {
       opacity: 0,
-      duration: 0.55,
+      duration: 0.45,
       ease: 'power2.inOut',
-      delay: 1.25,
+      delay: 1.05,
     });
   }, [revealName, reducedMotion]);
 

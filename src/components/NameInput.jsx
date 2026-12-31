@@ -1,18 +1,38 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 
 export default function NameInput({ initialValue = '', onSubmit, disabled = false }) {
   const [value, setValue] = useState(initialValue);
   const [error, setError] = useState('');
+  const inputRef = useRef(null);
+  const submittedRef = useRef(false);
+
+  useEffect(() => {
+    setValue(initialValue);
+    submittedRef.current = false;
+  }, [initialValue]);
+
+  useEffect(() => {
+    if (!disabled) {
+      submittedRef.current = false;
+    }
+  }, [disabled]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (disabled) return;
-    const result = onSubmit(value);
+    if (disabled || submittedRef.current) return;
+
+    // Read directly from the DOM input to avoid any stale React state during fast taps or Enter
+    const rawValue = inputRef.current ? inputRef.current.value : value;
+    const result = onSubmit(rawValue);
+
     if (!result?.ok) {
       setError(result?.error || 'Please enter your name to begin.');
+      inputRef.current?.focus();
     } else {
+      submittedRef.current = true;
       setError('');
+      inputRef.current?.blur();
     }
   };
 
@@ -23,7 +43,9 @@ export default function NameInput({ initialValue = '', onSubmit, disabled = fals
       </label>
       <div className="name-input-shell">
         <input
+          ref={inputRef}
           id="visitor-name-input"
+          name="visitorName"
           type="text"
           className="name-input"
           placeholder="Enter your name"
@@ -35,7 +57,7 @@ export default function NameInput({ initialValue = '', onSubmit, disabled = fals
           autoComplete="given-name"
           enterKeyHint="go"
           maxLength={60}
-          disabled={disabled}
+          readOnly={disabled}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? 'name-input-error' : 'name-input-hint'}
         />
@@ -52,7 +74,7 @@ export default function NameInput({ initialValue = '', onSubmit, disabled = fals
       )}
 
       <button type="submit" className="btn-primary" disabled={disabled}>
-        <span>Continue</span>
+        <span>{disabled ? 'Opening...' : 'Continue'}</span>
         <ArrowRight size={17} aria-hidden="true" />
       </button>
     </form>
