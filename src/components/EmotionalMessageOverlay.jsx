@@ -33,6 +33,8 @@ const GOLD_SPECKS = Array.from({ length: 14 }, (_, i) => ({
 
 export default function EmotionalMessageOverlay({ visitorName, onReplay, reducedMotion = false }) {
   const containerRef = useRef(null);
+  const scrollBodyRef = useRef(null);
+  const lastScrollHeightRef = useRef(0);
   const resolvedParagraphs = useMemo(
     () => EMOTIONAL_MESSAGE_PARAGRAPHS.map((p) => p.replaceAll('{{NAME}}', visitorName)),
     [visitorName]
@@ -84,6 +86,19 @@ export default function EmotionalMessageOverlay({ visitorName, onReplay, reduced
     };
   }, [totalChars, reducedMotion]);
 
+  // Auto-scroll only the message container as new lines appear during typing
+  useEffect(() => {
+    const el = scrollBodyRef.current;
+    if (!el) return;
+    if (el.scrollHeight > lastScrollHeightRef.current + 4) {
+      lastScrollHeightRef.current = el.scrollHeight;
+      el.scrollTo({
+        top: el.scrollHeight,
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+    }
+  }, [typedCount, reducedMotion]);
+
   useEffect(() => {
     if (!typingDone || !containerRef.current) return undefined;
     const ctx = gsap.context(() => {
@@ -93,7 +108,23 @@ export default function EmotionalMessageOverlay({ visitorName, onReplay, reduced
         { opacity: 1, y: 0, duration: reducedMotion ? 0.2 : 0.85, stagger: 0.28, ease: 'power3.out' }
       );
     }, containerRef);
-    return () => ctx.revert();
+
+    // Ensure final sign-off, closing line, and Replay button scroll fully into view
+    const scrollEl = scrollBodyRef.current;
+    const scrollEnd = () => {
+      if (!scrollEl) return;
+      scrollEl.scrollTo({
+        top: scrollEl.scrollHeight,
+        behavior: reducedMotion ? 'auto' : 'smooth',
+      });
+    };
+    scrollEnd();
+    const rafId = requestAnimationFrame(scrollEnd);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      ctx.revert();
+    };
   }, [typingDone, reducedMotion]);
 
   let consumed = 0;
@@ -119,7 +150,7 @@ export default function EmotionalMessageOverlay({ visitorName, onReplay, reduced
       </div>
 
       <div className="em-shell">
-        <div className="em-scroll-body">
+        <div ref={scrollBodyRef} className="em-scroll-body">
           {resolvedParagraphs.map((para, idx) => {
             const chars = Array.from(para);
             const start = consumed;
