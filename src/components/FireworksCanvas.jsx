@@ -3,15 +3,25 @@ import { FireworksEngine } from '../fireworks/FireworksEngine';
 import { generatePersonalizedWish } from '../data/wishes';
 
 const FireworksCanvas = forwardRef(function FireworksCanvas(
-  { visitorName = '', interactive = true, ambientIntervalMs = 0, reducedMotion = false, onFirstTap, onExplosion },
+  {
+    visitorName = '',
+    interactive = true,
+    showWishes = true,
+    ambientIntervalMs = 0,
+    reducedMotion = false,
+    onFirstTap,
+    onExplosion,
+  },
   ref
 ) {
   const canvasRef = useRef(null);
   const engineRef = useRef(null);
   const nameRef = useRef(visitorName);
+  const showWishesRef = useRef(showWishes);
   const onExplosionRef = useRef(onExplosion);
   const lastLaunchRef = useRef({ time: 0, pointerId: null });
   nameRef.current = visitorName;
+  showWishesRef.current = showWishes;
   onExplosionRef.current = onExplosion;
 
   useEffect(() => {
@@ -31,7 +41,7 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
         engine.launchTo(x, y, {
           style,
           playSound: true,
-          wishText: generatePersonalizedWish(nameRef.current),
+          wishText: showWishesRef.current ? generatePersonalizedWish(nameRef.current) : null,
         });
       }
     };
@@ -52,6 +62,13 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
     engineRef.current?.setAmbientRate(ambientIntervalMs);
   }, [ambientIntervalMs]);
 
+  useEffect(() => {
+    engineRef.current?.setWishesEnabled(showWishes);
+    if (!showWishes) {
+      engineRef.current?.clearWishes();
+    }
+  }, [showWishes]);
+
   useImperativeHandle(ref, () => ({
     launchSalvo(count = 5, playSound = true) {
       const engine = engineRef.current;
@@ -63,15 +80,18 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
           engine.launchTo(tx, ty, {
             scale: 0.92 + Math.random() * 0.35,
             playSound: playSound && i < 3,
-            wishText: generatePersonalizedWish(nameRef.current),
+            wishText: null,
           });
         }, i * 240);
       }
     },
     launchAt(x, y, opts = {}) {
+      const cleanName = typeof nameRef.current === 'string' ? nameRef.current.trim() : '';
+      const wishText =
+        showWishesRef.current && cleanName ? generatePersonalizedWish(cleanName) : null;
       engineRef.current?.launchTo(x, y, {
         ...opts,
-        wishText: generatePersonalizedWish(nameRef.current),
+        wishText,
       });
     },
     clearWishes() {
@@ -88,11 +108,14 @@ const FireworksCanvas = forwardRef(function FireworksCanvas(
   const fireAt = (clientX, clientY, playSound = true, vibrate = true) => {
     if (!interactive || !engineRef.current) return;
     const { x, y } = toCanvasCoords(clientX, clientY);
+    const cleanName = typeof nameRef.current === 'string' ? nameRef.current.trim() : '';
+    const wishText =
+      showWishesRef.current && cleanName ? generatePersonalizedWish(cleanName) : null;
     engineRef.current?.launchTo(x, y, {
       playSound,
       vibrate,
       isUserTriggered: true,
-      wishText: generatePersonalizedWish(nameRef.current),
+      wishText,
     });
     onFirstTap?.();
   };

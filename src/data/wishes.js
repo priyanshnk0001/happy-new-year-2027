@@ -132,7 +132,6 @@ export const SHORT_FIREWORK_WISHES = [
   (n) => `${n}, Happy Heart!`,
   (n) => `${n}, True Success!`,
   (n) => `${n}, Bright Future!`,
-  (n) => `${n}`,
 ];
 
 let _personalizedWishCursor = 0;
