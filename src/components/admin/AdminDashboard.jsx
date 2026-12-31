@@ -44,6 +44,7 @@ const PAGE_SIZE = 25;
 const AUTO_REFRESH_MS = 30000;
 
 export default function AdminDashboard({ adminEmail, onLogout }) {
+  const [activeEnv, setActiveEnv] = useState('production'); // 'production' | 'testing'
   const [activeTab, setActiveTab] = useState('overview');
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -91,7 +92,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
       const { data, error: fetchErr } = await supabase
         .from('new_year_visitors')
         .select(
-          'id, name, created_at, device_id, device_type, operating_system, browser, screen_resolution, timezone, country, region, city, country_code'
+          'id, name, created_at, environment, device_id, device_type, operating_system, browser, screen_resolution, timezone, country, region, city, country_code'
         )
         .order('created_at', { ascending: false });
 
@@ -118,7 +119,24 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
     return () => clearInterval(interval);
   }, [fetchVisitors]);
 
-  const stats = useMemo(() => computeVisitorStats(records), [records]);
+  const envCounts = useMemo(() => {
+    let production = 0;
+    let testing = 0;
+    for (const r of records) {
+      if ((r.environment || 'production') === 'testing') testing += 1;
+      else production += 1;
+    }
+    return { production, testing };
+  }, [records]);
+
+  // Strictly isolate ALL dashboard stats, charts, profiles, tables, and exports
+  // to the currently selected environment.
+  const envRecords = useMemo(
+    () => records.filter((r) => (r.environment || 'production') === activeEnv),
+    [records, activeEnv]
+  );
+
+  const stats = useMemo(() => computeVisitorStats(envRecords), [envRecords]);
 
   const deviceCountMap = useMemo(() => {
     const map = new Map();
@@ -130,26 +148,26 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
 
   const countryOptions = useMemo(() => {
     const set = new Set();
-    for (const r of records) {
+    for (const r of envRecords) {
       set.add(r.country && r.country.trim() ? r.country.trim() : 'Unknown');
     }
     return Array.from(set).sort();
-  }, [records]);
+  }, [envRecords]);
 
   const cityOptions = useMemo(() => {
     const set = new Set();
-    for (const r of records) {
+    for (const r of envRecords) {
       const c = r.country && r.country.trim() ? r.country.trim() : 'Unknown';
       if (countryFilter !== 'all' && c !== countryFilter) continue;
       set.add(r.city && r.city.trim() ? r.city.trim() : 'Unknown');
     }
     return Array.from(set).sort();
-  }, [records, countryFilter]);
+  }, [envRecords, countryFilter]);
 
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
 
-    const list = records.filter((r) => {
+    const list = envRecords.filter((r) => {
       if (q) {
         const hay = [
           r.name,
@@ -199,7 +217,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
 
     return list;
   }, [
-    records,
+    envRecords,
     searchQuery,
     deviceFilter,
     countryFilter,
@@ -238,6 +256,13 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
     const start = (safePage - 1) * PAGE_SIZE;
     return filteredRecords.slice(start, start + PAGE_SIZE);
   }, [filteredRecords, safePage]);
+
+  useEffect(() => {
+    setPage(1);
+    setDrawerMode(null);
+    setSelectedDeviceId(null);
+    setSelectedNameKey(null);
+  }, [activeEnv]);
 
   useEffect(() => {
     setPage(1);
@@ -327,6 +352,25 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
           </button>
         </div>
 
+        <div className="adm-env-switcher" role="group" aria-label="Dashboard environment">
+          <button
+            type="button"
+            className={`adm-env-btn is-prod ${activeEnv === 'production' ? 'is-active' : ''}`}
+            onClick={() => setActiveEnv('production')}
+          >
+            <span>Production</span>
+            <strong className="adm-env-count">{envCounts.production}</strong>
+          </button>
+          <button
+            type="button"
+            className={`adm-env-btn is-test ${activeEnv === 'testing' ? 'is-active' : ''}`}
+            onClick={() => setActiveEnv('testing')}
+          >
+            <span>Testing</span>
+            <strong className="adm-env-count">{envCounts.testing}</strong>
+          </button>
+        </div>
+
         <nav className="adm-nav">
           <button
             type="button"
@@ -395,7 +439,12 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
               <Menu size={20} />
             </button>
             <div>
-              <h1 className="adm-page-title">{pageTitles[activeTab]}</h1>
+              <div className="adm-title-row">
+                <h1 className="adm-page-title">{pageTitles[activeTab]}</h1>
+                <span className={`adm-env-indicator is-${activeEnv}`}>
+                  {activeEnv === 'production' ? 'Production Data' : 'Testing Data (Localhost)'}
+                </span>
+              </div>
               <p className="adm-page-meta">
                 {lastSyncedAt
                   ? `Synced ${formatISTTime(lastSyncedAt)} · Auto-refresh 30s`
