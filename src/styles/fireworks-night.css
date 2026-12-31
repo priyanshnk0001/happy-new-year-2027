@@ -634,6 +634,23 @@
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
+  pointer-events: none;
+}
+
+.fn-fireworks-hud-fixed {
+  position: fixed;
+  top: 50dvh;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(92vw, 520px);
+  text-align: center;
+  z-index: 25;
+  pointer-events: none;
+  transition: top 0.65s var(--ease-cinematic), opacity 0.4s ease;
+}
+
+.fn-fireworks-hud-fixed.is-bottom {
+  top: calc(100dvh - max(3.6rem, calc(var(--safe-bottom) + 3.2rem)));
 }
 
 .fn-tap-prompt {

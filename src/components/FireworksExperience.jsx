@@ -18,6 +18,7 @@ export default function FireworksExperience({
 }) {
   // 'welcome' -> 'fireworks' -> 'finale' (rose + emotional message start simultaneously at 5!)
   const [phase, setPhase] = useState('welcome');
+  const [promptAtBottom, setPromptAtBottom] = useState(false);
   const [explosionCount, setExplosionCount] = useState(0);
   const fwRef = useRef(null);
   const stageContentRef = useRef(null);
@@ -70,7 +71,18 @@ export default function FireworksExperience({
   );
 
   const handleFirstTap = useCallback(() => {
-    setPhase((p) => (p === 'welcome' ? 'fireworks' : p));
+    setPhase((p) => {
+      if (p === 'welcome') {
+        // First welcome tap enters fireworks screen with prompt still centered
+        setPromptAtBottom(false);
+        return 'fireworks';
+      }
+      if (p === 'fireworks') {
+        // First tap ON the fireworks screen smoothly moves prompt to bottom
+        setPromptAtBottom(true);
+      }
+      return p;
+    });
   }, []);
 
   const handleReplay = useCallback(() => {
@@ -78,6 +90,7 @@ export default function FireworksExperience({
     explosionCountRef.current = 0;
     messageTriggeredRef.current = false;
     setExplosionCount(0);
+    setPromptAtBottom(false);
     setPhase('welcome');
     audioEngine.softResetForReplay();
   }, []);
@@ -114,12 +127,16 @@ export default function FireworksExperience({
       {phase !== 'finale' && (
         <div ref={stageContentRef} className="fn-stage-layer pass-through">
           {phase === 'welcome' && <WelcomeScene visitorName={visitorName} />}
+        </div>
+      )}
 
-          {phase === 'fireworks' && (
-            <div className="fn-fireworks-hud">
-              <p className="fn-tap-prompt">Tap anywhere to launch fireworks</p>
-            </div>
-          )}
+      {/* Single tap instruction — stays centered on entering fireworks, slides to bottom on first fireworks tap */}
+      {phase === 'fireworks' && (
+        <div
+          className={`fn-fireworks-hud fn-fireworks-hud-fixed ${promptAtBottom ? 'is-bottom' : ''}`}
+          aria-live="polite"
+        >
+          <p className="fn-tap-prompt">Tap anywhere to launch fireworks</p>
         </div>
       )}
 
@@ -133,13 +150,6 @@ export default function FireworksExperience({
             reducedMotion={reducedMotion}
           />
         </>
-      )}
-
-      {/* Minimal footer hint (hidden on welcome so personalized tap prompt stays unique) */}
-      {phase === 'fireworks' && (
-        <footer className="stage-bottom-bar" aria-label="Interaction hint">
-          <span className="footer-whisper">Tap anywhere to light up the sky ✨</span>
-        </footer>
       )}
     </div>
   );
