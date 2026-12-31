@@ -68,11 +68,39 @@ async function computeSubmissionFingerprint(nameKey, deviceId) {
   return `fnv-${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
 
-function readPendingSubmission() {
+function safeSessionGet(key) {
   try {
     if (typeof window === 'undefined' || !window.sessionStorage) return null;
-    const raw = window.sessionStorage.getItem(PENDING_SUBMISSION_KEY);
-    if (!raw) return null;
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function safeSessionSet(key, value) {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return false;
+    window.sessionStorage.setItem(key, value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function safeSessionRemove(key) {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return false;
+    window.sessionStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function readPendingSubmission() {
+  const raw = safeSessionGet(PENDING_SUBMISSION_KEY);
+  if (!raw) return null;
+  try {
     const parsed = JSON.parse(raw);
     if (
       !parsed ||
@@ -82,28 +110,24 @@ function readPendingSubmission() {
       typeof parsed.fingerprint !== 'string' ||
       !parsed.fingerprint ||
       typeof parsed.expiresAt !== 'number' ||
+      !Number.isFinite(parsed.expiresAt) ||
       Date.now() > parsed.expiresAt
     ) {
-      window.sessionStorage.removeItem(PENDING_SUBMISSION_KEY);
+      safeSessionRemove(PENDING_SUBMISSION_KEY);
       return null;
     }
     return parsed;
   } catch {
-    try {
-      window.sessionStorage.removeItem(PENDING_SUBMISSION_KEY);
-    } catch {
-      // Ignore storage errors
-    }
+    safeSessionRemove(PENDING_SUBMISSION_KEY);
     return null;
   }
 }
 
 function writePendingSubmission(entry) {
   try {
-    if (typeof window === 'undefined' || !window.sessionStorage) return;
-    window.sessionStorage.setItem(PENDING_SUBMISSION_KEY, JSON.stringify(entry));
+    safeSessionSet(PENDING_SUBMISSION_KEY, JSON.stringify(entry));
   } catch {
-    // Ignore quota / private mode restrictions
+    // Ignore serialization or storage errors
   }
 }
 
@@ -118,6 +142,7 @@ async function resolveSubmissionId(nameKey, deviceId) {
     stored &&
     stored.fingerprint === fingerprint &&
     UUID_REGEX.test(stored.submissionId) &&
+    Number.isFinite(stored.expiresAt) &&
     Date.now() <= stored.expiresAt
   ) {
     pendingSubmissionMem = stored;
@@ -139,11 +164,7 @@ function clearPendingSubmission(submissionId) {
   }
   const stored = readPendingSubmission();
   if (stored && stored.submissionId === submissionId) {
-    try {
-      window.sessionStorage.removeItem(PENDING_SUBMISSION_KEY);
-    } catch {
-      // Ignore
-    }
+    safeSessionRemove(PENDING_SUBMISSION_KEY);
   }
 }
 
