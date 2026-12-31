@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { Sparkles } from 'lucide-react';
 import FireworksCanvas from './FireworksCanvas';
 import WelcomeScene from './WelcomeScene';
 import RoseGivingScene from './RoseGivingScene';
 import EmotionalMessageOverlay from './EmotionalMessageOverlay';
+import SparkProgressDots from './SparkProgressDots';
 import { audioEngine } from '../utils/audioEngine';
 
 const TARGET_EXPLOSIONS = 5;
@@ -103,6 +103,13 @@ export default function FireworksExperience({
         aria-hidden="true"
       />
 
+      {/* Single 5-step progress indicator fixed cleanly at the top */}
+      {phase !== 'finale' && (
+        <div className="spark-progress-top-slot">
+          <SparkProgressDots count={explosionCount} total={TARGET_EXPLOSIONS} />
+        </div>
+      )}
+
       {/* Pass-through HUD so every tap launches a firework */}
       {phase !== 'finale' && (
         <div ref={stageContentRef} className="fn-stage-layer pass-through">
@@ -111,10 +118,6 @@ export default function FireworksExperience({
           {phase === 'fireworks' && (
             <div className="fn-fireworks-hud">
               <p className="fn-tap-prompt">Tap anywhere to launch fireworks</p>
-              <span className="fn-spark-counter">
-                <Sparkles size={13} aria-hidden="true" />
-                {Math.min(explosionCount, TARGET_EXPLOSIONS)} / {TARGET_EXPLOSIONS} sparks
-              </span>
             </div>
           )}
         </div>

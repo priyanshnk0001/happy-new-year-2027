@@ -366,6 +366,94 @@
   }
 }
 
+/* Premium 5-Step Fireworks Progress Indicator (Inline on Top Bar with 2027 & Sound) */
+.spark-progress-top-slot {
+  position: fixed;
+  top: max(1rem, var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 41;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.spark-progress-top-slot .spark-progress {
+  gap: 0.28rem;
+}
+
+.spark-progress-top-slot .spark-progress-label {
+  font-size: clamp(0.5rem, 1.55vw, 0.62rem);
+  letter-spacing: 0.14em;
+}
+
+.spark-progress-top-slot .spark-progress-dots {
+  gap: 0.62rem;
+}
+
+.spark-progress-top-slot .spark-progress-dot {
+  width: 12px;
+  height: 12px;
+  border-width: 1.5px;
+}
+
+.spark-progress {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.48rem;
+  pointer-events: none;
+}
+
+.spark-progress-label {
+  font-family: var(--font-ui);
+  font-size: 0.64rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(232, 199, 123, 0.78);
+}
+
+.spark-progress-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.62rem;
+}
+
+.spark-progress-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.25px solid rgba(232, 199, 123, 0.36);
+  background: rgba(232, 199, 123, 0.06);
+  transition: transform 0.35s var(--ease-soft), background 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+}
+
+.spark-progress-dot.is-next {
+  border-color: rgba(247, 228, 178, 0.72);
+  animation: sparkDotPulse 2.1s ease-in-out infinite;
+}
+
+.spark-progress-dot.is-filled {
+  background: radial-gradient(circle at 35% 35%, #fff5d8 0%, #e8c77b 62%, #b9934c 100%);
+  border-color: #f7e4b2;
+  transform: scale(1.18);
+  box-shadow: 0 0 12px rgba(232, 199, 123, 0.8), 0 0 22px rgba(232, 199, 123, 0.35);
+}
+
+.spark-progress.is-complete .spark-progress-dot {
+  box-shadow: 0 0 16px rgba(247, 228, 178, 0.95), 0 0 28px rgba(232, 199, 123, 0.55);
+  transform: scale(1.26);
+}
+
+@keyframes sparkDotPulse {
+  0%, 100% { transform: scale(1); opacity: 0.65; box-shadow: 0 0 0 rgba(232, 199, 123, 0); }
+  50% { transform: scale(1.14); opacity: 1; box-shadow: 0 0 10px rgba(232, 199, 123, 0.48); }
+}
+
 /* Personalized Tap Instruction & Ripple Indicator */
 .fn-welcome-cue {
   display: flex;
@@ -833,7 +921,12 @@
   max-width: 34ch;
 }
 
+.em-paragraph.em-dear-line {
+  font-size: calc(clamp(1.22rem, 3.3vw, 1.72rem) * 1.1);
+}
+
 .em-name-highlight {
+  font-size: 1.2em;
   color: var(--gold-bright);
   font-style: italic;
   font-weight: 600;

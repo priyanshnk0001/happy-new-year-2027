@@ -30,7 +30,7 @@ export default function WelcomeScene({ visitorName }) {
         </div>
       </div>
 
-      {/* Dynamic personalized tap instruction + animated touch indicator (NOT a button) */}
+      {/* Dynamic personalized tap instruction */}
       <div className="fn-welcome-cue">
         <p className="fn-personal-tap-cta">
           <Sparkles className="fn-cta-spark" size={14} aria-hidden="true" />

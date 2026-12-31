@@ -162,7 +162,7 @@ export default function EmotionalMessageOverlay({ visitorName, onReplay, reduced
             if (visibleChars === 0 && idx > 0) return null;
 
             return (
-              <p key={idx} className="em-paragraph">
+              <p key={idx} className={`em-paragraph ${idx === 0 ? 'em-dear-line' : ''}`}>
                 {renderWithHighlightedName(sliceText, visitorName)}
                 {isActivePara && <span className="fn-caret" aria-hidden="true" />}
               </p>
