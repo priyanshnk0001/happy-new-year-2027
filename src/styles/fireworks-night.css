@@ -865,9 +865,11 @@
   margin-top: 0.6rem;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 640px) and (orientation: portrait) {
   .fn-welcome-layout {
-    padding-top: clamp(30vh, 40vh, 45vh);
+    padding-top: clamp(32vh, 42vh, 48vh);
+    padding-bottom: 0;
+    transform: translateY(clamp(2rem, 8.5dvh, 4.75rem));
     gap: 0.55rem;
   }
 
