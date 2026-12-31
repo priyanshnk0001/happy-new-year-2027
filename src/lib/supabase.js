@@ -24,6 +24,7 @@ export const supabase = isSupabaseConfigured
   : null;
 
 const SUBMISSION_ID_UNIQUE_INDEX = 'idx_hny2027_visitors_submission_id_unique';
+const DEVICE_NAME_UNIQUE_INDEX = 'idx_hny2027_visitors_device_name_unique';
 const PENDING_SUBMISSION_KEY = 'hny2027_pending_submission';
 const PENDING_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const UUID_REGEX =
@@ -45,6 +46,18 @@ export function isSubmissionIdConflict(error, submissionId) {
   if (error.constraint === SUBMISSION_ID_UNIQUE_INDEX) return true;
   const msg = `${error.message ?? ''} ${error.details ?? ''}`;
   return msg.includes(SUBMISSION_ID_UNIQUE_INDEX);
+}
+
+/**
+ * Checks whether a Postgres error is specifically a unique violation on the
+ * exact `idx_hny2027_visitors_device_name_unique` index (same device_id +
+ * same normalized visitor name).
+ */
+export function isDeviceNameConflict(error, deviceId) {
+  if (!error || error.code !== '23505' || !deviceId) return false;
+  if (error.constraint === DEVICE_NAME_UNIQUE_INDEX) return true;
+  const msg = `${error.message ?? ''} ${error.details ?? ''}`;
+  return msg.includes(DEVICE_NAME_UNIQUE_INDEX);
 }
 
 // Hashes (normalized name + browser profile ID) so we NEVER persist plaintext
@@ -205,7 +218,13 @@ export async function saveVisitorName(name) {
 
     if (!fnError && data?.ok) {
       clearPendingSubmission(submissionId);
-      return { ok: true, via: 'edge', deduplicated: Boolean(data.deduplicated) };
+      return {
+        ok: true,
+        via: 'edge',
+        duplicate: Boolean(data.duplicate || data.deduplicated),
+        deduplicated: Boolean(data.deduplicated),
+        reason: data.reason || null,
+      };
     }
     if (fnError) {
       console.warn('[Supabase] Edge Function unavailable, using fallback insert.');
@@ -222,9 +241,13 @@ export async function saveVisitorName(name) {
       .insert([payload]);
 
     if (error) {
+      if (isDeviceNameConflict(error, metadata.device_id)) {
+        clearPendingSubmission(submissionId);
+        return { ok: true, via: 'fallback', duplicate: true, deduplicated: true, reason: 'already_recorded' };
+      }
       if (isSubmissionIdConflict(error, submissionId)) {
         clearPendingSubmission(submissionId);
-        return { ok: true, via: 'fallback', deduplicated: true };
+        return { ok: true, via: 'fallback', duplicate: true, deduplicated: true, reason: 'idempotent_retry' };
       }
       console.error('[Supabase] Fallback visitor insert failed:', error.message);
       return { ok: false, error };

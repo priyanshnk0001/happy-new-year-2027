@@ -478,18 +478,37 @@ Deno.serve(async (req: Request) => {
   ]);
 
   if (error) {
-    // Only treat PostgreSQL 23505 as idempotent success when it specifically
-    // matches the exact idx_hny2027_visitors_submission_id_unique index.
-    const idxName = 'idx_hny2027_visitors_submission_id_unique';
+    // Only treat PostgreSQL 23505 as duplicate/idempotent success when it
+    // specifically matches our unique submission_id OR (device_id, normalized_name) index.
+    const submissionIdx = 'idx_hny2027_visitors_submission_id_unique';
+    const deviceNameIdx = 'idx_hny2027_visitors_device_name_unique';
     const constraint = (error as { constraint?: string }).constraint ?? null;
     const msg = `${error.message ?? ''} ${error.details ?? ''}`;
+
     const isSubmissionConflict =
       error.code === '23505' &&
       Boolean(submission_id) &&
-      (constraint === idxName || msg.includes(idxName));
+      (constraint === submissionIdx || msg.includes(submissionIdx));
+
+    const isDeviceNameConflict =
+      error.code === '23505' &&
+      Boolean(device_id) &&
+      (constraint === deviceNameIdx || msg.includes(deviceNameIdx));
+
+    if (isDeviceNameConflict) {
+      return jsonResponse(
+        { ok: true, duplicate: true, deduplicated: true, reason: 'already_recorded' },
+        200,
+        corsHeaders,
+      );
+    }
 
     if (isSubmissionConflict) {
-      return jsonResponse({ ok: true, deduplicated: true }, 200, corsHeaders);
+      return jsonResponse(
+        { ok: true, duplicate: true, deduplicated: true, reason: 'idempotent_retry' },
+        200,
+        corsHeaders,
+      );
     }
 
     // Safe diagnostic logging ONLY: never log visitor names, raw IPs, keys, tokens,
