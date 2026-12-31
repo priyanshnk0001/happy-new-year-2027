@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
-import { Sparkles, Share2 } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 
 export default function HeroSection({ visitorName, heroSubline, onCelebrate, onJumpShare, toastMessage, reducedMotion }) {
   const heroRef = useRef(null);
@@ -39,7 +39,6 @@ export default function HeroSection({ visitorName, heroSubline, onCelebrate, onJ
 
         <div className="hero-cta-row hero-anim">
           <button type="button" className="btn-primary" onClick={onCelebrate}>
-            <Sparkles size={17} aria-hidden="true" />
             <span>Let&apos;s Celebrate!</span>
           </button>
 

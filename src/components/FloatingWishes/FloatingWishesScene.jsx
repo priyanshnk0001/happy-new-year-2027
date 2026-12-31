@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X, ArrowLeft, Pencil, Sparkles } from 'lucide-react';
+import { X, ArrowLeft, Pencil } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { getAppEnvironment } from '../../utils/envUtils';
 import FloatingWishesModal from './FloatingWishesModal';
@@ -34,14 +34,6 @@ const STARS = [
   { x: 52, y: 66, s: 1.8, d: '1.0s' },
   { x: 32, y: 74, s: 1.4, d: '2.2s' },
   { x: 67, y: 71, s: 1.5, d: '0.8s' },
-];
-
-const SPARKLE_CROSSES = [
-  { left: '6%', top: '16%', size: 14 },
-  { left: '8%', top: '52%', size: 12 },
-  { left: '54%', top: '21%', size: 10 },
-  { left: '78%', top: '44%', size: 12 },
-  { left: '48%', top: '65%', size: 10 },
 ];
 
 function getWishFontSize(text = '') {
@@ -329,7 +321,7 @@ export default function FloatingWishesScene({
   return (
     <section
       className={`fw-scene ${reducedMotion ? 'is-reduced' : ''}`}
-      aria-label="Floating Wishes for 2027"
+      aria-label="Your Wishes for 2027"
     >
       {/* Continuous Fixed Sky Backdrop (Stars, Moon, Distant Lanterns, Mountains & Lake) */}
       <div className="fw-fixed-backdrop" aria-hidden="true">
@@ -344,18 +336,6 @@ export default function FloatingWishesScene({
                 width: `${star.s}px`,
                 height: `${star.s}px`,
                 animationDelay: star.d,
-              }}
-            />
-          ))}
-          {SPARKLE_CROSSES.map((sp, idx) => (
-            <span
-              key={idx}
-              className="fw-cross-sparkle"
-              style={{
-                left: sp.left,
-                top: sp.top,
-                width: `${sp.size}px`,
-                height: `${sp.size}px`,
               }}
             />
           ))}
@@ -434,28 +414,26 @@ export default function FloatingWishesScene({
       <div className="fw-scroll-layer">
         <header className="fw-header">
           <h1 className="fw-title">
-            <Sparkles className="fw-title-star" size={20} aria-hidden="true" />
-            <span>Floating Wishes</span>
-            <Sparkles className="fw-title-star" size={20} aria-hidden="true" />
+            <span>Your Wishes</span>
           </h1>
-          <p className="fw-subtitle">Let your wishes rise to the sky for 2027 ✨</p>
+          <p className="fw-subtitle">Let your wishes rise to the sky for 2027</p>
         </header>
 
         {loading ? (
           <div className="fw-sky-status" role="status" aria-live="polite">
             <span className="fw-loading-dot" aria-hidden="true" />
-            <span>Loading floating wishes...</span>
+            <span>Loading wishes...</span>
           </div>
         ) : fetchError ? (
           <div className="fw-sky-status" role="alert">
-            <span>Unable to load floating wishes right now.</span>
+            <span>Unable to load wishes right now.</span>
           </div>
         ) : displayLanterns.length === 0 ? (
           <div className="fw-sky-status">
-            <span>No floating wishes yet. Be the first to send one into the 2027 sky ✨</span>
+            <span>No wishes yet. Be the first to send one into the 2027 sky</span>
           </div>
         ) : (
-          <div className="fw-lantern-grid" role="list" aria-label={`${displayLanterns.length} floating wishes`}>
+          <div className="fw-lantern-grid" role="list" aria-label={`${displayLanterns.length} wishes`}>
             {displayLanterns.map((wish, idx) => (
               <div key={wish.id || `wish-${idx}`} className="fw-lantern-cell" role="listitem">
                 <LanternCard
@@ -477,8 +455,7 @@ export default function FloatingWishesScene({
           onClick={() => setIsModalOpen(true)}
         >
           <Pencil size={17} aria-hidden="true" />
-          <span>Add Your Floating Wish</span>
-          <Sparkles size={16} aria-hidden="true" />
+          <span>Add Your Wish</span>
         </button>
       </div>
 
@@ -501,7 +478,7 @@ export default function FloatingWishesScene({
               <X size={18} />
             </button>
             <div className="fw-focus-lantern-glow" aria-hidden="true" />
-            <span className="fw-focus-kicker">✨ 2027 Floating Wish</span>
+            <span className="fw-focus-kicker">2027 Wish</span>
             <p className="fw-focus-quote">“{selectedWish.message}”</p>
             <strong className="fw-focus-author">— {formatAuthor(selectedWish)}</strong>
           </div>

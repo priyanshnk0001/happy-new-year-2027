@@ -400,6 +400,16 @@
   border-width: 1.5px;
 }
 
+@media (max-width: 400px) {
+  .spark-progress-top-slot .spark-progress-dots {
+    gap: 0.42rem;
+  }
+  .spark-progress-top-slot .spark-progress-dot {
+    width: 10px;
+    height: 10px;
+  }
+}
+
 .spark-progress {
   display: inline-flex;
   flex-direction: column;

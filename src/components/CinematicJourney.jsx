@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { RefreshCw, Share2, Sparkles, FastForward, RotateCcw } from 'lucide-react';
+import { RefreshCw, Share2, FastForward, RotateCcw } from 'lucide-react';
 import { SCENES, TOTAL_AUTO_DURATION_MS } from '../data/scenes';
 import { pickRandomWish } from '../data/wishes';
 import MagicEnvelope from './MagicEnvelope';
@@ -348,7 +348,6 @@ export default function CinematicJourney({
                 audioEngine.playCelebrationChord();
               }}
             >
-              <Sparkles size={16} aria-hidden="true" />
               <span>More Fireworks</span>
             </button>
           </div>
@@ -376,7 +375,6 @@ export default function CinematicJourney({
                   audioEngine.playCelebrationChord();
                 }}
               >
-                <Sparkles size={15} aria-hidden="true" />
                 <span>Trigger Fireworks</span>
               </button>
             </div>
@@ -427,7 +425,7 @@ export default function CinematicJourney({
               <FastForward size={13} aria-hidden="true" />
             </button>
           ) : (
-            <span className="footer-whisper">Created with good wishes for everyone. ✨</span>
+            <span className="footer-whisper">Created with good wishes for everyone.</span>
           )}
         </div>
       </footer>

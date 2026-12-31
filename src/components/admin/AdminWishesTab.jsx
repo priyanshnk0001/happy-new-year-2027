@@ -5,7 +5,7 @@ import {
   Trash2,
   RefreshCw,
   AlertCircle,
-  Sparkles,
+  MessageSquare,
   Search,
   ChevronLeft,
   ChevronRight,
@@ -203,12 +203,12 @@ export default function AdminWishesTab({ activeEnv, refreshSignal = 0, onRegiste
         <div>
           <div className="adm-title-row">
             <h2 className="adm-card-title">
-              <Sparkles
+              <MessageSquare
                 size={16}
                 aria-hidden="true"
                 style={{ marginRight: 6, color: '#e8c77b', verticalAlign: '-2px' }}
               />
-              Floating Wishes Moderation
+              Your Wishes Moderation
             </h2>
             <span className={`adm-env-indicator is-${activeEnv}`}>
               {activeEnv === 'production' ? 'Production Wishes' : 'Testing Wishes (Localhost)'}

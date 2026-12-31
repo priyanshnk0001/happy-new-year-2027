@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
-import { Sparkles } from 'lucide-react';
 import {
   EMOTIONAL_MESSAGE_PARAGRAPHS,
   EMOTIONAL_FINAL_LINE,
@@ -196,8 +195,7 @@ export default function EmotionalMessageOverlay({
                   className="btn-primary em-wish-cta"
                   onClick={onOpenWishes}
                 >
-                  <Sparkles size={16} aria-hidden="true" />
-                  <span>Write Your Wish / Thought for This New Year ✨</span>
+                  <span>Write Your Wish / Thought for This New Year</span>
                 </button>
               </div>
             </>

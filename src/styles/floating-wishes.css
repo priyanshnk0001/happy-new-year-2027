@@ -110,7 +110,7 @@
   100% { opacity: 0; transform: translateY(-8px) scale(0.98); }
 }
 
-/* Sky Stars & Sparkles */
+/* Night Sky Stars */
 .fw-sky-bg {
   position: absolute;
   inset: 0;
@@ -130,14 +130,6 @@
 @keyframes fwTwinkle {
   0%, 100% { opacity: 0.35; transform: scale(0.9); }
   50% { opacity: 1; transform: scale(1.25); }
-}
-
-.fw-cross-sparkle {
-  position: absolute;
-  background: radial-gradient(circle, #fff3c7 0%, rgba(255, 215, 130, 0) 70%);
-  clip-path: polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
-  opacity: 0.85;
-  animation: fwTwinkle 4.6s ease-in-out infinite;
 }
 
 /* Glowing Full Moon (Upper-Right) */
@@ -202,12 +194,6 @@
   background-clip: text;
   color: transparent;
   filter: drop-shadow(0 4px 18px rgba(255, 206, 107, 0.32));
-}
-
-.fw-title-star {
-  color: #f6d98c;
-  flex-shrink: 0;
-  filter: drop-shadow(0 0 8px rgba(255, 215, 110, 0.75));
 }
 
 .fw-subtitle {
@@ -842,7 +828,6 @@
 
 /* Reduced Motion */
 .fw-scene.is-reduced .fw-star,
-.fw-scene.is-reduced .fw-cross-sparkle,
 .fw-scene.is-reduced .fw-distant-lantern,
 .fw-scene.is-reduced .fw-lantern,
 .fw-scene.is-reduced .fw-flame-group,
@@ -854,7 +839,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .fw-star,
-  .fw-cross-sparkle,
   .fw-distant-lantern,
   .fw-lantern,
   .fw-flame-group,

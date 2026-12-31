@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, Sparkles, AlertCircle } from 'lucide-react';
+import { X, AlertCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 
 const MAX_WISH_LEN = 300;
@@ -86,8 +86,8 @@ export default function FloatingWishesModal({
         onClose?.();
         const toastMsg =
           data.status === 'pending'
-            ? 'Your wish has been submitted for review! ✨'
-            : 'Your wish has been submitted successfully! ✨';
+            ? 'Your wish has been submitted for review!'
+            : 'Your wish has been submitted successfully!';
         onSuccess?.(toastMsg);
       }
     } catch {
@@ -106,7 +106,7 @@ export default function FloatingWishesModal({
         <div className="fw-modal-head">
           <div>
             <h2 id="fw-modal-title" className="fw-modal-title">
-              Add Your Floating Wish <Sparkles size={18} aria-hidden="true" />
+              Add Your Wish
             </h2>
             <p className="fw-modal-sub">Share a warm hope for 2027. Wishes appear after review.</p>
           </div>
@@ -172,7 +172,7 @@ export default function FloatingWishesModal({
             className="fw-pill-btn fw-pill-btn-full"
             disabled={submitting || trimmedLen === 0}
           >
-            {submitting ? 'Sending Wish...' : 'Release Floating Wish ✨'}
+            {submitting ? 'Sending Wish...' : 'Release Your Wish'}
           </button>
         </form>
       </div>

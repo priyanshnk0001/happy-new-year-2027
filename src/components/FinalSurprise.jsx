@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Share2, Sparkles } from 'lucide-react';
+import { Share2 } from 'lucide-react';
 
 export default function FinalSurprise({ visitorName, onTriggerFireworks, onJumpShare }) {
   const sectionRef = useRef(null);
@@ -47,7 +47,6 @@ export default function FinalSurprise({ visitorName, onTriggerFireworks, onJumpS
               <span>Share the Happiness</span>
             </button>
             <button type="button" className="btn-secondary" onClick={onTriggerFireworks}>
-              <Sparkles size={16} aria-hidden="true" />
               <span>Light Up the Sky</span>
             </button>
           </div>
@@ -55,7 +54,7 @@ export default function FinalSurprise({ visitorName, onTriggerFireworks, onJumpS
       </section>
 
       <footer className="site-footer">
-        <p className="footer-text">Created with good wishes for everyone. ✨</p>
+        <p className="footer-text">Created with good wishes for everyone.</p>
         <p className="footer-tagline">Every new beginning deserves a beautiful wish.</p>
       </footer>
     </>

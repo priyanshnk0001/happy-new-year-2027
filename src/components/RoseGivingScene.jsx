@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import gsap from 'gsap';
-import { Sparkles } from 'lucide-react';
 
 const BASE = import.meta.env.BASE_URL || '/';
 const HUMAN_GLB_URL = `${BASE}models/human/character.glb`;
@@ -289,9 +288,7 @@ export default function RoseGivingScene({ visitorName, reducedMotion = false }) 
     <div className="rose-overlay" aria-label="3D rose-giving scene">
       <div ref={mountRef} className="rose-webgl-mount" />
       <p className="rose-caption">
-        <Sparkles size={13} aria-hidden="true" />
         <span>A rose for you, {visitorName}</span>
-        <Sparkles size={13} aria-hidden="true" />
       </p>
     </div>
   );
