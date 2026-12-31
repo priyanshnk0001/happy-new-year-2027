@@ -1,12 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, ArrowLeft, Pencil, Sparkles } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { getAppEnvironment } from '../../utils/envUtils';
 import FloatingWishesModal from './FloatingWishesModal';
 import '../../styles/floating-wishes.css';
 
-// Tasteful display fallback used ONLY for empty lantern slots when fewer than 5
-// approved wishes exist in Supabase yet. Approved database wishes always take priority.
+const BATCH_SIZE = 100;
+const TOAST_DURATION_MS = 1800;
+
+// Fallback display wishes shown ONLY when zero approved wishes exist yet.
+// As soon as 1+ approved wishes exist, ALL approved wishes are displayed with no cap.
 const FALLBACK_WISHES = [
   { id: 'seed-1', message: 'May 2027 bring good health and success to my family.', name: 'Priya', is_anonymous: false, isSeed: true },
   { id: 'seed-2', message: 'A new year, a new chapter, full of hope and positivity.', name: null, is_anonymous: true, isSeed: true },
@@ -53,11 +56,11 @@ const SPARKLE_CROSSES = [
 
 function getWishFontSize(text = '') {
   const len = text.length;
-  if (len <= 42) return 'clamp(0.76rem, 2.75vw, 0.96rem)';
-  if (len <= 68) return 'clamp(0.71rem, 2.45vw, 0.88rem)';
-  if (len <= 110) return 'clamp(0.64rem, 2.1vw, 0.78rem)';
-  if (len <= 180) return 'clamp(0.58rem, 1.85vw, 0.7rem)';
-  return 'clamp(0.53rem, 1.65vw, 0.64rem)';
+  if (len <= 42) return 'clamp(0.84rem, 2.7vw, 0.98rem)';
+  if (len <= 68) return 'clamp(0.76rem, 2.35vw, 0.9rem)';
+  if (len <= 110) return 'clamp(0.68rem, 2.05vw, 0.8rem)';
+  if (len <= 180) return 'clamp(0.62rem, 1.8vw, 0.72rem)';
+  return 'clamp(0.56rem, 1.6vw, 0.65rem)';
 }
 
 function formatAuthor(wish) {
@@ -67,15 +70,36 @@ function formatAuthor(wish) {
   return wish.name.trim();
 }
 
-function LanternCard({ wish, slotIndex, onSelect }) {
+// Deduplicate wishes strictly by unique ID, preserving newest-first order
+function mergeWishesUnique(existing = [], incoming = []) {
+  const map = new Map();
+  for (const w of existing) {
+    if (w?.id) map.set(w.id, w);
+  }
+  for (const w of incoming) {
+    if (w?.id) map.set(w.id, w);
+  }
+  return Array.from(map.values()).sort((a, b) => {
+    const ta = new Date(a.created_at || 0).getTime();
+    const tb = new Date(b.created_at || 0).getTime();
+    return tb - ta;
+  });
+}
+
+function LanternCard({ wish, index, onSelect }) {
   const author = formatAuthor(wish);
   const displayMsg =
-    wish.message.length > 135 ? `${wish.message.slice(0, 132).trim()}…` : wish.message;
+    wish.message.length > 140 ? `${wish.message.slice(0, 137).trim()}…` : wish.message;
+  const safeId = `l-${index}`;
+  const driftVariant = index % 5;
+  const staggerClass = `fw-stagger-${index % 4}`;
+  const delayStyle = { animationDelay: `${(index % 6) * 0.55}s` };
 
   return (
     <button
       type="button"
-      className={`fw-lantern fw-slot-${slotIndex}`}
+      className={`fw-lantern fw-drift-${driftVariant} ${staggerClass}`}
+      style={delayStyle}
       onClick={() => onSelect(wish)}
       aria-label={`Open wish from ${author}: ${wish.message}`}
     >
@@ -88,46 +112,41 @@ function LanternCard({ wish, slotIndex, onSelect }) {
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={`fw-paper-${slotIndex}`} x1="50%" y1="0%" x2="50%" y2="100%">
+          <linearGradient id={`fw-paper-${safeId}`} x1="50%" y1="0%" x2="50%" y2="100%">
             <stop offset="0%" stopColor="#9fa0c8" stopOpacity="0.96" />
             <stop offset="20%" stopColor="#cfc0c6" stopOpacity="0.97" />
             <stop offset="48%" stopColor="#e8cca8" stopOpacity="0.98" />
             <stop offset="76%" stopColor="#ffd894" stopOpacity="0.99" />
             <stop offset="100%" stopColor="#ffb84d" stopOpacity="1" />
           </linearGradient>
-          <radialGradient id={`fw-inner-${slotIndex}`} cx="50%" cy="88%" r="58%">
+          <radialGradient id={`fw-inner-${safeId}`} cx="50%" cy="88%" r="58%">
             <stop offset="0%" stopColor="#fff8d6" stopOpacity="0.95" />
             <stop offset="32%" stopColor="#ffd073" stopOpacity="0.72" />
             <stop offset="70%" stopColor="#ff9e38" stopOpacity="0.22" />
             <stop offset="100%" stopColor="#ff8822" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id={`fw-rim-${slotIndex}`} x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id={`fw-rim-${safeId}`} x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#ffdca1" stopOpacity="0.85" />
             <stop offset="50%" stopColor="#fff5df" stopOpacity="0.95" />
             <stop offset="100%" stopColor="#ffdca1" stopOpacity="0.85" />
           </linearGradient>
         </defs>
 
-        {/* Main paper lantern silhouette */}
         <path
           d="M 16 42 Q 110 10 204 42 Q 194 148 176 226 Q 110 242 44 226 Q 26 148 16 42 Z"
-          fill={`url(#fw-paper-${slotIndex})`}
-          stroke={`url(#fw-rim-${slotIndex})`}
+          fill={`url(#fw-paper-${safeId})`}
+          stroke={`url(#fw-rim-${safeId})`}
           strokeWidth="2.2"
         />
-        {/* Subtle vertical paper ribs */}
         <path d="M 62 28 Q 58 130 68 232" stroke="#a68a7c" strokeOpacity="0.26" strokeWidth="1.2" />
         <path d="M 158 28 Q 162 130 152 232" stroke="#a68a7c" strokeOpacity="0.26" strokeWidth="1.2" />
-        {/* Warm internal radial illumination */}
         <path
           d="M 16 42 Q 110 10 204 42 Q 194 148 176 226 Q 110 242 44 226 Q 26 148 16 42 Z"
-          fill={`url(#fw-inner-${slotIndex})`}
+          fill={`url(#fw-inner-${safeId})`}
         />
-        {/* Bottom warm opening rim */}
         <ellipse cx="110" cy="226" rx="64" ry="12" fill="#5e3214" fillOpacity="0.38" />
         <ellipse cx="110" cy="226" rx="60" ry="10" fill="#ffbe55" fillOpacity="0.82" />
         <ellipse cx="110" cy="226" rx="34" ry="8" fill="#fff0be" fillOpacity="0.95" />
-        {/* Inner glowing flame */}
         <g className="fw-flame-group">
           <ellipse cx="110" cy="222" rx="14" ry="18" fill="#ffb845" fillOpacity="0.55" />
           <path
@@ -154,37 +173,66 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
   const [selectedWish, setSelectedWish] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  // Reusable single top-right toast state (prevents duplicate stacked toasts)
+  const [toast, setToast] = useState(null); // { message, type: 'success' | 'error', id }
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((message, type = 'success') => {
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    setToast({ message, type, id: Date.now() });
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, TOAST_DURATION_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const appEnv = useMemo(() => getAppEnvironment(), []);
 
-  // Query strictly scoped to current environment.
-  // - On Production: RLS allows reading status='approved' AND environment='production'.
-  // - On Testing (localhost): anonymous callers receive 0 rows (RLS blocks testing
-  //   wishes from public REST/Realtime); signed-in authorized admins can preview
-  //   approved testing wishes through their existing admin SELECT policy.
-  const fetchApprovedWishes = useCallback(async () => {
+  // Batched fetch — retrieves ALL approved wishes for the active environment
+  // without any fixed 5-wish cap or silent Supabase response truncation.
+  // Production: RLS permits status='approved' AND environment='production'.
+  // Testing (localhost): anonymous callers receive []; signed-in admins see testing wishes.
+  const fetchAllApprovedWishes = useCallback(async () => {
     if (!supabase) return;
     try {
-      const { data, error } = await supabase
-        .from('public_wishes')
-        .select('id, name, is_anonymous, message, status, environment, created_at')
-        .eq('status', 'approved')
-        .eq('environment', appEnv)
-        .order('created_at', { ascending: false })
-        .limit(5);
+      const collected = [];
+      let from = 0;
 
-      if (!error && Array.isArray(data)) {
-        setApprovedWishes(data);
+      while (true) {
+        const to = from + BATCH_SIZE - 1;
+        const { data, error } = await supabase
+          .from('public_wishes')
+          .select('id, name, is_anonymous, message, status, environment, created_at')
+          .eq('status', 'approved')
+          .eq('environment', appEnv)
+          .order('created_at', { ascending: false })
+          .range(from, to);
+
+        if (error || !Array.isArray(data)) break;
+        collected.push(...data);
+        if (data.length < BATCH_SIZE) break;
+        from += BATCH_SIZE;
       }
+
+      // Replace only with the full deduplicated set fetched from DB
+      setApprovedWishes(mergeWishesUnique([], collected));
     } catch {
-      // Fail gracefully; fallback display stays intact
+      // Fail gracefully without discarding already-loaded wishes
     }
   }, [appEnv]);
 
   useEffect(() => {
-    fetchApprovedWishes();
+    fetchAllApprovedWishes();
 
-    // Realtime subscription scoped to this environment so newly approved wishes
-    // appear live without refreshing and never leak across environments.
+    // Realtime subscription appends/updates/removes by unique wish ID
     let channel = null;
     if (supabase) {
       channel = supabase
@@ -197,16 +245,32 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
             table: 'public_wishes',
             filter: `environment=eq.${appEnv}`,
           },
-          () => {
-            fetchApprovedWishes();
+          (payload) => {
+            if (payload.eventType === 'DELETE') {
+              const deletedId = payload.old?.id;
+              if (deletedId) {
+                setApprovedWishes((prev) => prev.filter((w) => w.id !== deletedId));
+              }
+              return;
+            }
+
+            const row = payload.new;
+            if (!row?.id) return;
+
+            if (row.status === 'approved' && row.environment === appEnv) {
+              // Append/upsert newly approved wish without replacing existing wishes
+              setApprovedWishes((prev) => mergeWishesUnique(prev, [row]));
+            } else {
+              // If rejected/moved back to pending, remove from public scene
+              setApprovedWishes((prev) => prev.filter((w) => w.id !== row.id));
+            }
           }
         )
         .subscribe();
     }
 
-    // Gentle polling fallback if Realtime is unavailable
     const interval = window.setInterval(() => {
-      if (!document.hidden) fetchApprovedWishes();
+      if (!document.hidden) fetchAllApprovedWishes();
     }, 30000);
 
     return () => {
@@ -215,7 +279,7 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
         supabase.removeChannel(channel);
       }
     };
-  }, [fetchApprovedWishes, appEnv]);
+  }, [fetchAllApprovedWishes, appEnv]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -228,20 +292,90 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
     return () => window.removeEventListener('keydown', onKey);
   }, [isModalOpen, selectedWish, onClose]);
 
-  // Display 5 lanterns: real approved wishes first, seeded fallback for empty slots
-  const displayLanterns = useMemo(() => {
-    const out = [];
-    for (let i = 0; i < 5; i += 1) {
-      out.push(approvedWishes[i] || FALLBACK_WISHES[i]);
-    }
-    return out;
-  }, [approvedWishes]);
+  // Display ALL approved wishes (no 5-wish limit). Show seeds only when empty.
+  const displayLanterns = approvedWishes.length > 0 ? approvedWishes : FALLBACK_WISHES;
 
   return (
     <section
       className={`fw-scene ${reducedMotion ? 'is-reduced' : ''}`}
       aria-label="Floating Wishes for 2027"
     >
+      {/* Continuous Fixed Sky Backdrop (Stars, Moon, Distant Lanterns, Mountains & Lake) */}
+      <div className="fw-fixed-backdrop" aria-hidden="true">
+        <div className="fw-sky-bg">
+          {STARS.map((star, idx) => (
+            <span
+              key={idx}
+              className="fw-star"
+              style={{
+                left: `${star.x}%`,
+                top: `${star.y}%`,
+                width: `${star.s}px`,
+                height: `${star.s}px`,
+                animationDelay: star.d,
+              }}
+            />
+          ))}
+          {SPARKLE_CROSSES.map((sp, idx) => (
+            <span
+              key={idx}
+              className="fw-cross-sparkle"
+              style={{
+                left: sp.left,
+                top: sp.top,
+                width: `${sp.size}px`,
+                height: `${sp.size}px`,
+              }}
+            />
+          ))}
+        </div>
+
+        <div className="fw-moon-wrap">
+          <div className="fw-moon-halo" />
+          <div className="fw-moon-disc" />
+        </div>
+
+        <div className="fw-distant-layer">
+          {DISTANT_LANTERNS.map((dl) => (
+            <span
+              key={dl.id}
+              className="fw-distant-lantern"
+              style={{
+                left: dl.left,
+                top: dl.top,
+                transform: `scale(${dl.scale})`,
+                animationDelay: dl.delay,
+              }}
+            />
+          ))}
+        </div>
+
+        <div className="fw-landscape">
+          <div className="fw-horizon-glow" />
+          <svg className="fw-mountains" viewBox="0 0 1000 180" preserveAspectRatio="none">
+            <path
+              d="M0,180 L0,78 L80,66 L150,92 L235,108 L325,134 L420,148 L500,152 L575,142 L670,126 L755,96 L845,78 L930,68 L1000,76 L1000,180 Z"
+              fill="#141a35"
+            />
+            <path
+              d="M0,180 L0,118 L70,104 L145,122 L240,140 L355,156 L470,164 L575,160 L690,146 L795,124 L895,108 L1000,112 L1000,180 Z"
+              fill="#0a0e20"
+            />
+          </svg>
+          <div className="fw-shore-lights">
+            <span style={{ left: '5%', bottom: '18%' }} />
+            <span style={{ left: '12%', bottom: '15%' }} />
+            <span style={{ left: '22%', bottom: '14%' }} />
+            <span style={{ left: '78%', bottom: '14%' }} />
+            <span style={{ left: '86%', bottom: '17%' }} />
+            <span style={{ left: '94%', bottom: '16%' }} />
+          </div>
+          <div className="fw-lake">
+            <div className="fw-lake-reflection" />
+          </div>
+        </div>
+      </div>
+
       {/* Back button */}
       <button
         type="button"
@@ -253,102 +387,39 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
         <span>Back</span>
       </button>
 
-      {/* Starry Midnight Sky */}
-      <div className="fw-sky-bg" aria-hidden="true">
-        {STARS.map((star, idx) => (
-          <span
-            key={idx}
-            className="fw-star"
-            style={{
-              left: `${star.x}%`,
-              top: `${star.y}%`,
-              width: `${star.s}px`,
-              height: `${star.s}px`,
-              animationDelay: star.d,
-            }}
-          />
-        ))}
-        {SPARKLE_CROSSES.map((sp, idx) => (
-          <span
-            key={idx}
-            className="fw-cross-sparkle"
-            style={{
-              left: sp.left,
-              top: sp.top,
-              width: `${sp.size}px`,
-              height: `${sp.size}px`,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Glowing Full Moon (Upper-Right) */}
-      <div className="fw-moon-wrap" aria-hidden="true">
-        <div className="fw-moon-halo" />
-        <div className="fw-moon-disc" />
-      </div>
-
-      {/* Distant Small Floating Lanterns */}
-      <div className="fw-distant-layer" aria-hidden="true">
-        {DISTANT_LANTERNS.map((dl) => (
-          <span
-            key={dl.id}
-            className="fw-distant-lantern"
-            style={{
-              left: dl.left,
-              top: dl.top,
-              transform: `scale(${dl.scale})`,
-              animationDelay: dl.delay,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Heading */}
-      <header className="fw-header">
-        <h1 className="fw-title">
-          <Sparkles className="fw-title-star" size={20} aria-hidden="true" />
-          <span>Floating Wishes</span>
-          <Sparkles className="fw-title-star" size={20} aria-hidden="true" />
-        </h1>
-        <p className="fw-subtitle">Let your wishes rise to the sky for 2027 ✨</p>
-      </header>
-
-      {/* Five Large Interactive Wish Lanterns */}
-      <div className="fw-stage">
-        {displayLanterns.map((wish, idx) => (
-          <LanternCard
-            key={wish.id || `slot-${idx}`}
-            wish={wish}
-            slotIndex={idx}
-            onSelect={setSelectedWish}
-          />
-        ))}
-      </div>
-
-      {/* Mountain Silhouettes & Moonlit Lake Reflection */}
-      <div className="fw-landscape" aria-hidden="true">
-        <div className="fw-horizon-glow" />
-        <svg className="fw-mountains" viewBox="0 0 1000 180" preserveAspectRatio="none">
-          <path
-            d="M0,180 L0,78 L80,66 L150,92 L235,108 L325,134 L420,148 L500,152 L575,142 L670,126 L755,96 L845,78 L930,68 L1000,76 L1000,180 Z"
-            fill="#141a35"
-          />
-          <path
-            d="M0,180 L0,118 L70,104 L145,122 L240,140 L355,156 L470,164 L575,160 L690,146 L795,124 L895,108 L1000,112 L1000,180 Z"
-            fill="#0a0e20"
-          />
-        </svg>
-        <div className="fw-shore-lights">
-          <span style={{ left: '5%', bottom: '18%' }} />
-          <span style={{ left: '12%', bottom: '15%' }} />
-          <span style={{ left: '22%', bottom: '14%' }} />
-          <span style={{ left: '78%', bottom: '14%' }} />
-          <span style={{ left: '86%', bottom: '17%' }} />
-          <span style={{ left: '94%', bottom: '16%' }} />
+      {/* Top-Right Auto-Dismiss Toast Notification */}
+      {toast && (
+        <div
+          key={toast.id}
+          className={`fw-toast is-${toast.type}`}
+          role="status"
+          aria-live="polite"
+        >
+          {toast.message}
         </div>
-        <div className="fw-lake">
-          <div className="fw-lake-reflection" />
+      )}
+
+      {/* Vertically Scrollable Foreground Content */}
+      <div className="fw-scroll-layer">
+        <header className="fw-header">
+          <h1 className="fw-title">
+            <Sparkles className="fw-title-star" size={20} aria-hidden="true" />
+            <span>Floating Wishes</span>
+            <Sparkles className="fw-title-star" size={20} aria-hidden="true" />
+          </h1>
+          <p className="fw-subtitle">Let your wishes rise to the sky for 2027 ✨</p>
+        </header>
+
+        <div className="fw-lantern-grid" role="list" aria-label={`${displayLanterns.length} floating wishes`}>
+          {displayLanterns.map((wish, idx) => (
+            <div key={wish.id || `wish-${idx}`} className="fw-lantern-cell" role="listitem">
+              <LanternCard
+                wish={wish}
+                index={idx}
+                onSelect={setSelectedWish}
+              />
+            </div>
+          ))}
         </div>
       </div>
 
@@ -391,11 +462,13 @@ export default function FloatingWishesScene({ visitorName = '', onClose, reduced
         </div>
       )}
 
-      {/* Add Wish Submission Modal */}
+      {/* Add Wish Submission Modal (closes immediately & triggers toast on confirm) */}
       <FloatingWishesModal
         isOpen={isModalOpen}
         defaultName={visitorName}
         onClose={() => setIsModalOpen(false)}
+        onSuccess={(msg) => showToast(msg, 'success')}
+        onError={(msg) => showToast(msg, 'error')}
       />
     </section>
   );
