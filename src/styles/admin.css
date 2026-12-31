@@ -1254,6 +1254,129 @@
   color: #bfd3ff;
 }
 
+/* Floating Wishes Moderation */
+.adm-wish-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-bottom: 1rem;
+}
+
+.adm-wish-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.35rem 0.85rem;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(5, 6, 16, 0.6);
+  color: #b4bad1;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adm-wish-tab.is-active {
+  background: rgba(232, 199, 123, 0.16);
+  border-color: rgba(232, 199, 123, 0.4);
+  color: #f7e4b2;
+}
+
+.adm-wish-tab strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-wish-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.9rem;
+}
+
+.adm-wish-card {
+  padding: 1rem;
+  border-radius: 14px;
+  background: rgba(5, 6, 16, 0.65);
+  border: 1px solid rgba(232, 199, 123, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.adm-wish-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.adm-wish-author {
+  display: block;
+  font-size: 0.9rem;
+  color: #fff;
+}
+
+.adm-wish-meta {
+  display: block;
+  font-size: 0.72rem;
+  color: #8f95ad;
+}
+
+.adm-wish-status {
+  padding: 0.16rem 0.55rem;
+  border-radius: 99px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.adm-wish-status.is-pending {
+  background: rgba(232, 199, 123, 0.18);
+  color: #f7e4b2;
+}
+
+.adm-wish-status.is-approved {
+  background: rgba(126, 231, 135, 0.16);
+  color: #8ef096;
+}
+
+.adm-wish-status.is-rejected {
+  background: rgba(255, 110, 110, 0.16);
+  color: #ffadad;
+}
+
+.adm-wish-body {
+  font-size: 0.9rem;
+  line-height: 1.48;
+  color: #e4e7f2;
+  margin: 0;
+  flex: 1;
+  word-break: break-word;
+}
+
+.adm-wish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+
+.adm-wish-approve:hover:not(:disabled) {
+  border-color: #7ee787;
+  color: #9bf5a2;
+}
+
+.adm-wish-reject:hover:not(:disabled) {
+  border-color: #ffd073;
+  color: #ffe2a4;
+}
+
+.adm-wish-delete:hover:not(:disabled) {
+  border-color: #ff8b8b;
+  color: #ffb8b8;
+}
+
 .adm-pill {
   display: inline-flex;
   align-items: center;

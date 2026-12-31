@@ -39,6 +39,7 @@ import {
 import VisitorActivityChart from './VisitorActivityChart';
 import VisitorInsightsCharts from './VisitorInsightsCharts';
 import DetailDrawer from './DetailDrawer';
+import AdminWishesTab from './AdminWishesTab';
 
 const PAGE_SIZE = 25;
 const AUTO_REFRESH_MS = 30000;
@@ -320,6 +321,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
     visitors: 'Visitor Management',
     devices: 'Browser Profiles & Repeats',
     names: 'Matching Names Across Profiles',
+    wishes: 'Floating Wishes Moderation',
   };
 
   return (
@@ -406,6 +408,14 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
             <CopyCheck size={18} aria-hidden="true" />
             <span>Matching Names</span>
             <span className="adm-nav-badge">{stats.multiDeviceNamesCount}</span>
+          </button>
+          <button
+            type="button"
+            className={`adm-nav-item ${activeTab === 'wishes' ? 'is-active' : ''}`}
+            onClick={() => handleNav('wishes')}
+          >
+            <Sparkles size={18} aria-hidden="true" />
+            <span>Floating Wishes</span>
           </button>
         </nav>
 
@@ -1014,6 +1024,9 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
               )}
             </section>
           )}
+
+          {/* FLOATING WISHES MODERATION TAB */}
+          {activeTab === 'wishes' && <AdminWishesTab />}
 
           {/* Privacy Disclosure Footer */}
           <footer className="adm-privacy-footer">
