@@ -20,6 +20,7 @@ class CosmicAudioEngine {
     this.chordIndex = 0;
     this.stepIndex = 0;
     this.activePadOscs = [];
+    this.userMuted = false;
   }
 
   ensureContext() {
@@ -41,8 +42,45 @@ class CosmicAudioEngine {
     return this.ctx;
   }
 
-  setEnabled(enabled) {
+  isActuallyRunning() {
+    return Boolean(this.enabled && this.ctx && this.ctx.state === 'running');
+  }
+
+  /**
+   * Attempts immediate autoplay on load or on the first user gesture.
+   * Resolves to true ONLY when AudioContext is genuinely running (never a false ON state).
+   */
+  async tryAutoplay() {
+    if (this.userMuted) return false;
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+
+    if (ctx.state === 'suspended') {
+      try {
+        await ctx.resume();
+      } catch {
+        return false;
+      }
+    }
+
+    if (ctx.state !== 'running') {
+      this.enabled = false;
+      return false;
+    }
+
+    this.enabled = true;
+    this.startInstrumentalLoop();
+    this.masterGain.gain.cancelScheduledValues(ctx.currentTime);
+    this.masterGain.gain.setValueAtTime(Math.max(this.masterGain.gain.value, 0.0001), ctx.currentTime);
+    this.masterGain.gain.linearRampToValueAtTime(0.42, ctx.currentTime + 1.4);
+    return true;
+  }
+
+  setEnabled(enabled, fromUserToggle = true) {
     this.enabled = Boolean(enabled);
+    if (fromUserToggle) {
+      this.userMuted = !this.enabled;
+    }
     if (this.enabled) {
       const ctx = this.ensureContext();
       if (!ctx) return false;

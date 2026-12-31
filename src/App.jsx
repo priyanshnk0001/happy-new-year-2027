@@ -19,13 +19,49 @@ export default function App() {
   const [soundEnabled, setSoundEnabled] = useState(false);
 
   useEffect(() => {
-    return () => audioEngine.dispose();
+    let active = true;
+
+    const cleanupUnlock = () => {
+      window.removeEventListener('pointerdown', handleFirstInteraction);
+      window.removeEventListener('keydown', handleFirstInteraction);
+    };
+
+    const handleFirstInteraction = async (e) => {
+      // Ignore if the user specifically clicked the sound toggle button
+      if (e?.target?.closest?.('button[aria-pressed]')) {
+        cleanupUnlock();
+        return;
+      }
+      const running = await audioEngine.tryAutoplay();
+      if (!active) return;
+      if (running) {
+        setSoundEnabled(true);
+        cleanupUnlock();
+      }
+    };
+
+    // Attempt autoplay immediately on load; only mark ON if AudioContext is genuinely running
+    audioEngine.tryAutoplay().then((running) => {
+      if (!active) return;
+      if (running) {
+        setSoundEnabled(true);
+      } else {
+        window.addEventListener('pointerdown', handleFirstInteraction, { passive: true });
+        window.addEventListener('keydown', handleFirstInteraction, { passive: true });
+      }
+    });
+
+    return () => {
+      active = false;
+      cleanupUnlock();
+      audioEngine.dispose();
+    };
   }, []);
 
   const handleToggleSound = useCallback(() => {
     setSoundEnabled((prev) => {
       const next = !prev;
-      audioEngine.setEnabled(next);
+      audioEngine.setEnabled(next, true);
       return next;
     });
   }, []);
