@@ -140,11 +140,11 @@ export default function EmotionalMessageOverlay({ visitorName, onReplay, reduced
 
           {typingDone && (
             <>
-              <p className="em-final-line em-finale-reveal">
-                &ldquo;{EMOTIONAL_FINAL_LINE}&rdquo;
-              </p>
               <p className="em-signoff gold-text em-finale-reveal">
-                {EMOTIONAL_SIGN_OFF}
+                {EMOTIONAL_SIGN_OFF.replaceAll('{{NAME}}', visitorName)}
+              </p>
+              <p className="em-final-line em-finale-reveal">
+                {EMOTIONAL_FINAL_LINE}
               </p>
               <div className="em-action-row em-finale-reveal">
                 <button type="button" className="btn-primary" onClick={onReplay}>
