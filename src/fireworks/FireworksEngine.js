@@ -28,6 +28,7 @@ export class FireworksEngine {
     this.rockets = [];
     this.floatingWishes = [];
     this.visitorName = options.visitorName || '';
+    this.wishesEnabled = options.wishesEnabled !== false;
     this.onExplosion = options.onExplosion || null;
 
     this.rafId = null;
@@ -35,6 +36,13 @@ export class FireworksEngine {
     this.lastAmbientTime = 0;
     this.disposed = false;
     this.styleCursor = 0;
+
+    this.setWishesEnabled = (enabled) => {
+      this.wishesEnabled = Boolean(enabled);
+      if (!this.wishesEnabled) {
+        this.floatingWishes.length = 0;
+      }
+    };
 
     this.resize();
     this.handleResize = () => this.resize();
@@ -295,11 +303,18 @@ export class FireworksEngine {
   explode(x, y, styleObj, scale = 1, playSound = false, wishText = null, isUserTriggered = false) {
     if (playSound) audioEngine.playFireworkPop();
     const { name, colors } = styleObj;
-    // Ambient background fireworks never spawn text (prevents overlapping welcome typography)
-    if (isUserTriggered) {
-      const resolvedWish = wishText || generatePersonalizedWish(this.visitorName);
-      if (resolvedWish) {
-        this.spawnExplosionWish(x, y, resolvedWish, colors[0]);
+    // Only spawn wish text when enabled, triggered in the initial sequence, AND
+    // both a non-empty visitor name and a non-empty note exist.
+    if (isUserTriggered && this.wishesEnabled) {
+      const cleanName = typeof this.visitorName === 'string' ? this.visitorName.trim() : '';
+      if (cleanName) {
+        const resolvedWish =
+          typeof wishText === 'string' && wishText.trim()
+            ? wishText.trim()
+            : generatePersonalizedWish(cleanName);
+        if (resolvedWish) {
+          this.spawnExplosionWish(x, y, resolvedWish, colors[0]);
+        }
       }
     }
     if (this.onExplosion) {
