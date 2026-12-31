@@ -692,9 +692,9 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
                           <th>Device Type</th>
                           <th>Browser</th>
                           <th>Operating System</th>
-                          <th>City</th>
-                          <th>State</th>
-                          <th>Country</th>
+                          <th>City (IP-based approx.)</th>
+                          <th>State (IP-based approx.)</th>
+                          <th>Country (IP-based approx.)</th>
                           <th>Submission Date</th>
                           <th>Submission Time (IST)</th>
                         </tr>
@@ -881,7 +881,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
                         <th>Total Submissions</th>
                         <th>Unique Profiles</th>
                         <th>Device Types</th>
-                        <th>Locations (Approx.)</th>
+                        <th>Locations (IP-based approximate)</th>
                         <th>Latest Submission (IST)</th>
                       </tr>
                     </thead>

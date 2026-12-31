@@ -454,7 +454,7 @@ Deno.serve(async (req: Request) => {
     // Only treat PostgreSQL 23505 as idempotent success when it specifically
     // matches the exact idx_hny2027_visitors_submission_id_unique index.
     const idxName = 'idx_hny2027_visitors_submission_id_unique';
-    const constraint = (error as { constraint?: string }).constraint;
+    const constraint = (error as { constraint?: string }).constraint ?? null;
     const msg = `${error.message ?? ''} ${error.details ?? ''}`;
     const isSubmissionConflict =
       error.code === '23505' &&
@@ -464,7 +464,20 @@ Deno.serve(async (req: Request) => {
     if (isSubmissionConflict) {
       return jsonResponse({ ok: true, deduplicated: true }, 200, corsHeaders);
     }
-    console.error('[record-visitor] Database insert failed.');
+
+    // Safe diagnostic logging ONLY: never log visitor names, raw IPs, keys, tokens,
+    // or quoted row values from Postgres details.
+    const safeMessage = String(error.message ?? '')
+      .replace(/"[^"]*"/g, '"<redacted>"')
+      .replace(/'[^']*'/g, "'<redacted>'")
+      .slice(0, 200);
+    console.error('[record-visitor] Database insert failed.', {
+      code: error.code ?? 'UNKNOWN',
+      constraint,
+      message: safeMessage,
+      hasServiceRoleKey: Boolean(serviceRoleKey),
+      hasSupabaseUrl: Boolean(supabaseUrl),
+    });
     return jsonResponse({ ok: false, error: 'Unable to save submission.' }, 500, corsHeaders);
   }
 

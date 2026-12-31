@@ -63,7 +63,7 @@ export function formatLocation(row) {
   const parts = [row?.city, row?.region, row?.country]
     .map((p) => (typeof p === 'string' ? p.trim() : ''))
     .filter((p) => p && p !== 'Unknown');
-  return parts.length > 0 ? parts.join(', ') : 'Unknown';
+  return parts.length > 0 ? `${parts.join(', ')} (IP-based approximate)` : 'Unknown';
 }
 
 export function buildDeviceProfiles(records = []) {

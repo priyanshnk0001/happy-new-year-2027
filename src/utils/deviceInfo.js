@@ -10,7 +10,6 @@ function generateUuidV4() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID().toLowerCase();
   }
-  // Fallback using crypto.getRandomValues when randomUUID is unavailable
   if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
     const bytes = new Uint8Array(16);
     crypto.getRandomValues(bytes);
@@ -39,39 +38,118 @@ export function getOrCreateDeviceId() {
   return generateUuidV4();
 }
 
-export function detectDeviceType(ua = '', maxTouchPoints = 0) {
-  const lower = ua.toLowerCase();
-  // iPadOS 13+ reports Macintosh with touch points
-  if (/ipad|tablet|playbook|silk/.test(lower) || (/macintosh/.test(lower) && maxTouchPoints > 1)) {
+function isMacDesktopHost(rawPlatform = '', uaDataPlatform = '') {
+  const plat = String(rawPlatform || '').trim().toLowerCase();
+  const hint = String(uaDataPlatform || '').trim().toLowerCase();
+  return /^mac(intel|arm64|ppc)?$/.test(plat) || hint === 'macos';
+}
+
+function isWinDesktopHost(rawPlatform = '', uaDataPlatform = '') {
+  const plat = String(rawPlatform || '').trim().toLowerCase();
+  const hint = String(uaDataPlatform || '').trim().toLowerCase();
+  return /^win(32|64|x86)$/.test(plat) || hint === 'windows';
+}
+
+/**
+ * Multi-signal contradiction check for desktop browsers running a mobile
+ * simulator extension or DevTools UA override.
+ * Real Android devices never report MacIntel/Win32 platform with non-touch input.
+ * Real iPadOS 13+ reports MacIntel WITH maxTouchPoints > 1 and no Android UA.
+ */
+function detectSimulatedMobileOnDesktop(ua = '', rawPlatform = '', maxTouchPoints = 0, uaData = null) {
+  const lower = String(ua || '').toLowerCase();
+  const uaDataPlatform = uaData?.platform || '';
+  const uaClaimsAndroid = /android/.test(lower);
+  const uaClaimsIos = /iphone|ipad|ipod/.test(lower);
+  const hasDesktopTouchProfile = maxTouchPoints <= 1;
+
+  if (isMacDesktopHost(rawPlatform, uaDataPlatform)) {
+    // Contradiction: Android UA on a macOS desktop host (e.g. simulator extension)
+    if (uaClaimsAndroid && hasDesktopTouchProfile) return 'macOS';
+    // Contradiction: iPhone/iPad UA on a non-touch macOS desktop host
+    if (uaClaimsIos && hasDesktopTouchProfile) return 'macOS';
+  }
+
+  if (isWinDesktopHost(rawPlatform, uaDataPlatform)) {
+    // Contradiction: Android or iOS UA on a non-touch Windows desktop host
+    if ((uaClaimsAndroid || uaClaimsIos) && hasDesktopTouchProfile) return 'Windows';
+  }
+
+  return null;
+}
+
+export function detectDeviceType(ua = '', maxTouchPoints = 0, uaData = null, rawPlatform = '') {
+  const lower = String(ua || '').toLowerCase();
+
+  // Multi-signal check: desktop host running mobile UA simulator/emulation
+  const simulatedHost = detectSimulatedMobileOnDesktop(ua, rawPlatform, maxTouchPoints, uaData);
+  if (simulatedHost) {
+    return 'Desktop';
+  }
+
+  // Real iPadOS 13+ reports Macintosh + multi-touch (without Android UA)
+  if (
+    /ipad|tablet|playbook|silk/.test(lower) ||
+    (/macintosh/.test(lower) && maxTouchPoints > 1 && !/android/.test(lower))
+  ) {
     return 'Tablet';
   }
+
   if (/android/.test(lower) && !/mobile/.test(lower)) {
     return 'Tablet';
   }
+
   if (/mobi|iphone|ipod|android|blackberry|iemobile|opera mini/.test(lower)) {
     return 'Mobile';
   }
+
+  // Chromium Client Hints mobile boolean (when no desktop contradiction)
+  if (typeof uaData?.mobile === 'boolean') {
+    return uaData.mobile ? 'Mobile' : 'Desktop';
+  }
+
+  if (isMacDesktopHost(rawPlatform, uaData?.platform) || isWinDesktopHost(rawPlatform, uaData?.platform)) {
+    return 'Desktop';
+  }
+
   if (lower) {
     return 'Desktop';
   }
+
   return 'Unknown';
 }
 
-export function detectOS(ua = '', platform = '') {
-  const lower = ua.toLowerCase();
-  const plat = platform.toLowerCase();
+export function detectOS(ua = '', platform = '', uaData = null, maxTouchPoints = 0) {
+  const lower = String(ua || '').toLowerCase();
+  const rawPlat = String(platform || '');
+  const hintPlat = String(uaData?.platform || '');
+
+  // Multi-signal check: prefer real desktop host OS over spoofed simulator UA
+  const simulatedHost = detectSimulatedMobileOnDesktop(ua, rawPlat, maxTouchPoints, uaData);
+  if (simulatedHost) {
+    return simulatedHost;
+  }
+
+  // Prefer Chromium Client Hints platform when explicitly provided and consistent
+  const hintLower = hintPlat.toLowerCase();
+  if (hintLower === 'macos' && !/iphone|ipad|ipod/.test(lower)) return 'macOS';
+  if (hintLower === 'windows') return 'Windows';
+  if (hintLower === 'chrome os' || hintLower === 'chromeos') return 'ChromeOS';
+  if (hintLower === 'android') return 'Android';
+  if (hintLower === 'ios') return 'iOS';
 
   if (/iphone|ipad|ipod/.test(lower)) return 'iOS';
+  if (/macintosh/.test(lower) && maxTouchPoints > 1 && !/android/.test(lower)) return 'iOS';
   if (/android/.test(lower)) return 'Android';
   if (/cros/.test(lower)) return 'ChromeOS';
-  if (/windows/.test(lower) || /win/.test(plat)) return 'Windows';
-  if (/mac os x|macintosh/.test(lower) || /mac/.test(plat)) return 'macOS';
-  if (/linux/.test(lower) || /linux/.test(plat)) return 'Linux';
+  if (/windows/.test(lower) || isWinDesktopHost(rawPlat)) return 'Windows';
+  if (/mac os x|macintosh/.test(lower) || isMacDesktopHost(rawPlat)) return 'macOS';
+  if (/linux/.test(lower) || /linux/.test(rawPlat.toLowerCase())) return 'Linux';
   return 'Unknown';
 }
 
 export function detectBrowser(ua = '') {
-  const lower = ua.toLowerCase();
+  const lower = String(ua || '').toLowerCase();
   if (/edg\//.test(lower) || /edgios\//.test(lower) || /edga\//.test(lower)) return 'Edge';
   if (/opr\//.test(lower) || /opera/.test(lower)) return 'Opera';
   if (/samsungbrowser\//.test(lower)) return 'Samsung Internet';
@@ -118,13 +196,15 @@ export function collectDeviceMetadata() {
   }
 
   const ua = navigator.userAgent || '';
-  const platform = navigator.userAgentData?.platform || navigator.platform || '';
+  const uaData = navigator.userAgentData || null;
+  // Keep raw navigator.platform separate from uaData.platform for contradiction checks
+  const rawPlatform = navigator.platform || '';
   const maxTouchPoints = navigator.maxTouchPoints || 0;
 
   return {
     device_id: getOrCreateDeviceId(),
-    device_type: detectDeviceType(ua, maxTouchPoints),
-    operating_system: detectOS(ua, platform),
+    device_type: detectDeviceType(ua, maxTouchPoints, uaData, rawPlatform),
+    operating_system: detectOS(ua, rawPlatform, uaData, maxTouchPoints),
     browser: detectBrowser(ua),
     screen_resolution: getScreenResolution(),
     timezone: getBrowserTimezone(),
