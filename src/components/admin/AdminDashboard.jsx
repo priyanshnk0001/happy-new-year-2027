@@ -632,7 +632,7 @@ export default function AdminDashboard({ adminEmail, onLogout }) {
                 {loading ? (
                   <div className="adm-state-box">Loading activity chart...</div>
                 ) : (
-                  <VisitorActivityChart data={stats.dailySeries} />
+                  <VisitorActivityChart data={stats.dailySeries} activeEnv={activeEnv} />
                 )}
               </section>
 
