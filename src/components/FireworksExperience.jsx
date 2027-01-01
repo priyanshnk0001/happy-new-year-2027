@@ -27,6 +27,8 @@ export default function FireworksExperience({
   onOrbPulse,
   onCameraShake,
   onOpenWishes,
+  onAutoRedirectWishes,
+  autoRedirectCancelled = false,
   reducedMotion = false,
 }) {
   // 'welcome' -> 'fireworks' -> 'finale' (rose + emotional message start simultaneously at 5!)
@@ -178,6 +180,14 @@ export default function FireworksExperience({
     });
   }, []);
 
+  // Visual-only fireworks for short taps on the Emotional Message overlay
+  const handleMessageTapFirework = useCallback((clientX, clientY) => {
+    fwRef.current?.launchAt(clientX, clientY, {
+      playSound: true,
+      vibrate: false,
+    });
+  }, []);
+
   // Strictly ZERO ambient fireworks during the initial 5-firework sequence
   // so exactly 5 fireworks appear before transitioning to the Emotional Message.
   const ambientRate = phase === 'finale' ? 5200 : 0;
@@ -233,6 +243,9 @@ export default function FireworksExperience({
           <EmotionalMessageOverlay
             visitorName={visitorName}
             onOpenWishes={onOpenWishes}
+            onAutoRedirectWishes={onAutoRedirectWishes}
+            autoRedirectCancelled={autoRedirectCancelled}
+            onTapFirework={handleMessageTapFirework}
             reducedMotion={reducedMotion}
           />
         </>

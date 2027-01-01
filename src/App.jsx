@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import IntroScreen from './components/IntroScreen';
 import FireworksExperience from './components/FireworksExperience';
 import SoundController from './components/SoundController';
@@ -22,6 +22,10 @@ export default function App() {
     () => typeof window !== 'undefined' && window.location.hash.startsWith('#/wishes')
   );
   const [wishesAutoOpenModal, setWishesAutoOpenModal] = useState(false);
+  const [hasOpenedWishesFromMessage, setHasOpenedWishesFromMessage] = useState(false);
+  const autoRedirectedRef = useRef(false);
+
+  const isMessageActive = hasEntered && sceneMood === 7;
 
   const openWishesRoute = useCallback((autoOpenModal = false) => {
     setWishesAutoOpenModal(Boolean(autoOpenModal));
@@ -31,9 +35,26 @@ export default function App() {
     }
   }, []);
 
+  const handleOpenWishesFromHeader = useCallback(() => {
+    if (isMessageActive) {
+      autoRedirectedRef.current = true;
+      setHasOpenedWishesFromMessage(true);
+    }
+    openWishesRoute(false);
+  }, [isMessageActive, openWishesRoute]);
+
   const handleOpenWishesFromMessage = useCallback(() => {
+    autoRedirectedRef.current = true;
+    setHasOpenedWishesFromMessage(true);
     openWishesRoute(true);
   }, [openWishesRoute]);
+
+  const handleAutoRedirectWishes = useCallback(() => {
+    if (autoRedirectedRef.current || showWishes) return;
+    autoRedirectedRef.current = true;
+    setHasOpenedWishesFromMessage(true);
+    openWishesRoute(false);
+  }, [showWishes, openWishesRoute]);
 
   const handleCloseWishes = useCallback(() => {
     setShowWishes(false);
@@ -139,19 +160,44 @@ export default function App() {
 
       <div className="cosmic-grain" aria-hidden="true" />
 
-      <header className="floating-chrome" aria-label="Celebration controls">
-        <button
-          type="button"
-          className="wishes-trigger-pill"
-          onClick={() => openWishesRoute(false)}
-          aria-label="Open Your Wishes"
-        >
-          <span>Your Wishes</span>
-        </button>
+      <header
+        className={`floating-chrome ${isMessageActive ? 'is-message-expanded' : ''}`}
+        aria-label="Celebration controls"
+      >
+        {isMessageActive ? (
+          <div className="wishes-trigger-pill is-expanded" role="group" aria-label="New Year wish and sound controls">
+            <span className="wishes-cta-spacer" aria-hidden="true" />
+            <button
+              type="button"
+              className="wishes-cta-main-btn"
+              onClick={handleOpenWishesFromHeader}
+              aria-label="Write Your New Year Wish — Share your thoughts and wishes for 2027"
+            >
+              <span className="wishes-cta-expanded-content">
+                <span className="wishes-cta-title">WRITE YOUR NEW YEAR WISH</span>
+                <span className="wishes-cta-subtitle">Share your thoughts and wishes for 2027</span>
+              </span>
+            </button>
+            <div className="wishes-cta-sound-slot">
+              <SoundController soundEnabled={soundEnabled} onToggle={handleToggleSound} />
+            </div>
+          </div>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="wishes-trigger-pill"
+              onClick={handleOpenWishesFromHeader}
+              aria-label="Open Your Wishes"
+            >
+              <span>Your Wishes</span>
+            </button>
 
-        <div className="chrome-actions">
-          <SoundController soundEnabled={soundEnabled} onToggle={handleToggleSound} />
-        </div>
+            <div className="chrome-actions">
+              <SoundController soundEnabled={soundEnabled} onToggle={handleToggleSound} />
+            </div>
+          </>
+        )}
       </header>
 
       {!hasEntered ? (
@@ -169,6 +215,8 @@ export default function App() {
             onOrbPulse={handleOrbPulse}
             onCameraShake={handleCameraShake}
             onOpenWishes={handleOpenWishesFromMessage}
+            onAutoRedirectWishes={handleAutoRedirectWishes}
+            autoRedirectCancelled={hasOpenedWishesFromMessage || showWishes}
             reducedMotion={reducedMotion}
           />
         </main>

@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import {
   EMOTIONAL_MESSAGE_PARAGRAPHS,
   EMOTIONAL_FINAL_LINE,
   EMOTIONAL_SIGN_OFF,
 } from '../data/emotionalMessage';
+
+const AUTO_REDIRECT_DELAY_MS = 1000;
+const HOLD_THRESHOLD_MS = 180;
+const MOVE_CANCEL_PX = 12;
 
 function renderWithHighlightedName(text, name, isGreetingLine = false) {
   if (!name) return text;
@@ -42,11 +46,23 @@ const GOLD_SPECKS = Array.from({ length: 14 }, (_, i) => ({
 export default function EmotionalMessageOverlay({
   visitorName,
   onOpenWishes,
+  onAutoRedirectWishes,
+  autoRedirectCancelled = false,
+  onTapFirework,
   reducedMotion = false,
 }) {
   const containerRef = useRef(null);
   const scrollBodyRef = useRef(null);
   const lastScrollHeightRef = useRef(0);
+  const tweenRef = useRef(null);
+  const typingDoneRef = useRef(reducedMotion);
+  const redirectTimerRef = useRef(null);
+  const redirectTriggeredRef = useRef(false);
+  const autoRedirectCancelledRef = useRef(autoRedirectCancelled);
+  const holdTimerRef = useRef(null);
+  const activePointerRef = useRef(null);
+  autoRedirectCancelledRef.current = autoRedirectCancelled;
+
   const resolvedParagraphs = useMemo(
     () => EMOTIONAL_MESSAGE_PARAGRAPHS.map((p) => p.replaceAll('{{NAME}}', visitorName)),
     [visitorName]
@@ -59,6 +75,124 @@ export default function EmotionalMessageOverlay({
 
   const [typedCount, setTypedCount] = useState(reducedMotion ? totalChars : 0);
   const [typingDone, setTypingDone] = useState(reducedMotion);
+  const [isFastForward, setIsFastForward] = useState(false);
+
+  const clearRedirectTimer = useCallback(() => {
+    if (redirectTimerRef.current !== null) {
+      window.clearTimeout(redirectTimerRef.current);
+      redirectTimerRef.current = null;
+    }
+  }, []);
+
+  const stopHoldAcceleration = useCallback(() => {
+    if (holdTimerRef.current !== null) {
+      window.clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (tweenRef.current) {
+      tweenRef.current.timeScale(1);
+    }
+    setIsFastForward(false);
+    activePointerRef.current = null;
+  }, []);
+
+  const handleManualWishClick = useCallback(() => {
+    clearRedirectTimer();
+    redirectTriggeredRef.current = true;
+    stopHoldAcceleration();
+    onOpenWishes?.();
+  }, [clearRedirectTimer, stopHoldAcceleration, onOpenWishes]);
+
+  const handleShellPointerDown = useCallback(
+    (e) => {
+      if (e.target.closest('button, a, input')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (activePointerRef.current !== null) return;
+
+      activePointerRef.current = {
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        holdActivated: false,
+        moved: false,
+      };
+
+      if (holdTimerRef.current !== null) {
+        window.clearTimeout(holdTimerRef.current);
+      }
+
+      holdTimerRef.current = window.setTimeout(() => {
+        holdTimerRef.current = null;
+        const active = activePointerRef.current;
+        if (!active || active.moved || active.pointerId !== e.pointerId) return;
+
+        active.holdActivated = true;
+        if (!typingDoneRef.current && tweenRef.current) {
+          tweenRef.current.timeScale(2);
+          setIsFastForward(true);
+        }
+      }, HOLD_THRESHOLD_MS);
+    },
+    []
+  );
+
+  const handleShellPointerMove = useCallback((e) => {
+    const active = activePointerRef.current;
+    if (!active || active.pointerId !== e.pointerId) return;
+    if (active.moved) return;
+
+    const dist = Math.hypot(e.clientX - active.startX, e.clientY - active.startY);
+    if (dist > MOVE_CANCEL_PX) {
+      active.moved = true;
+      if (!active.holdActivated && holdTimerRef.current !== null) {
+        window.clearTimeout(holdTimerRef.current);
+        holdTimerRef.current = null;
+      }
+    }
+  }, []);
+
+  const handleShellPointerUp = useCallback(
+    (e) => {
+      const active = activePointerRef.current;
+      if (!active || active.pointerId !== e.pointerId) return;
+
+      const wasHold = active.holdActivated;
+      const wasMoved = active.moved;
+      stopHoldAcceleration();
+
+      // Short tap only: launch a visual firework (no wish notes during finale)
+      if (!wasHold && !wasMoved) {
+        onTapFirework?.(e.clientX, e.clientY);
+      }
+    },
+    [stopHoldAcceleration, onTapFirework]
+  );
+
+  const handleShellPointerCancel = useCallback(
+    (e) => {
+      const active = activePointerRef.current;
+      if (!active) return;
+      if (e && e.pointerId !== undefined && active.pointerId !== e.pointerId) return;
+      stopHoldAcceleration();
+    },
+    [stopHoldAcceleration]
+  );
+
+  // Safety cleanup if window loses focus or pointer releases outside the message box
+  useEffect(() => {
+    const onGlobalRelease = () => {
+      if (activePointerRef.current !== null) {
+        stopHoldAcceleration();
+      }
+    };
+    window.addEventListener('blur', onGlobalRelease);
+    window.addEventListener('pointercancel', onGlobalRelease);
+    return () => {
+      window.removeEventListener('blur', onGlobalRelease);
+      window.removeEventListener('pointercancel', onGlobalRelease);
+      stopHoldAcceleration();
+    };
+  }, [stopHoldAcceleration]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -73,11 +207,13 @@ export default function EmotionalMessageOverlay({
     }, el);
 
     if (reducedMotion) {
+      typingDoneRef.current = true;
       setTypedCount(totalChars);
       setTypingDone(true);
       return () => ctx.revert();
     }
 
+    typingDoneRef.current = false;
     const proxy = { count: 0 };
     const tween = gsap.to(proxy, {
       count: totalChars,
@@ -87,16 +223,48 @@ export default function EmotionalMessageOverlay({
         setTypedCount(Math.floor(proxy.count));
       },
       onComplete: () => {
+        tweenRef.current = null;
+        typingDoneRef.current = true;
+        setIsFastForward(false);
         setTypedCount(totalChars);
         setTypingDone(true);
       },
     });
+    tweenRef.current = tween;
 
     return () => {
       tween.kill();
+      tweenRef.current = null;
+      stopHoldAcceleration();
       ctx.revert();
     };
-  }, [totalChars, reducedMotion]);
+  }, [totalChars, reducedMotion, stopHoldAcceleration]);
+
+  // Cancel any pending auto-redirect immediately when manual navigation occurs
+  useEffect(() => {
+    if (autoRedirectCancelled) {
+      redirectTriggeredRef.current = true;
+      clearRedirectTimer();
+    }
+  }, [autoRedirectCancelled, clearRedirectTimer]);
+
+  // Auto-redirect to Your Wishes exactly 1000ms after the final character finishes typing
+  useEffect(() => {
+    if (!typingDone || autoRedirectCancelled || redirectTriggeredRef.current) {
+      return undefined;
+    }
+
+    clearRedirectTimer();
+    redirectTimerRef.current = window.setTimeout(() => {
+      redirectTimerRef.current = null;
+      if (!redirectTriggeredRef.current && !autoRedirectCancelledRef.current) {
+        redirectTriggeredRef.current = true;
+        onAutoRedirectWishes?.();
+      }
+    }, AUTO_REDIRECT_DELAY_MS);
+
+    return () => clearRedirectTimer();
+  }, [typingDone, autoRedirectCancelled, onAutoRedirectWishes, clearRedirectTimer]);
 
   // Auto-scroll only the message container as new lines appear during typing
   useEffect(() => {
@@ -161,7 +329,17 @@ export default function EmotionalMessageOverlay({
         ))}
       </div>
 
-      <div className="em-shell">
+      <div
+        className={`em-shell ${isFastForward ? 'is-fast-forward' : ''}`}
+        onPointerDown={handleShellPointerDown}
+        onPointerMove={handleShellPointerMove}
+        onPointerUp={handleShellPointerUp}
+        onPointerCancel={handleShellPointerCancel}
+        onPointerLeave={handleShellPointerCancel}
+        onContextMenu={(e) => {
+          if (activePointerRef.current) e.preventDefault();
+        }}
+      >
         <div ref={scrollBodyRef} className="em-scroll-body">
           {resolvedParagraphs.map((para, idx) => {
             const chars = Array.from(para);
@@ -193,7 +371,7 @@ export default function EmotionalMessageOverlay({
                 <button
                   type="button"
                   className="btn-primary em-wish-cta"
-                  onClick={onOpenWishes}
+                  onClick={handleManualWishClick}
                 >
                   <span>Write Your Wish / Thought for This New Year</span>
                 </button>
